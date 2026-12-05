@@ -27,6 +27,10 @@ ZendaPanel {
     // True while a dictation started or shown here feeds the composer.
     readonly property bool dictating: ZendaStt.dictationRequested
         || ["starting", "listening", "stopping", "delivering"].indexOf(ZendaStt.phase) !== -1
+    // While speaking, the transcript is drawn inside the input at the cursor.
+    // It is only a preview: the final text is inserted on delivery.
+    readonly property bool livePreview: root.open && ZendaStt.transcript !== ""
+        && ["starting", "listening", "stopping"].indexOf(ZendaStt.phase) !== -1
     readonly property bool pasteDirect: String(ZendaSettings.values.ZENDA_STT_PASTE_MODE || "paste") !== "clipboard"
     readonly property bool showChat: QuickPrompt.expanded && QuickPrompt.hasConversation
     readonly property bool awaitingText: QuickPrompt.streaming && QuickPrompt.lastReply === ""
@@ -473,10 +477,11 @@ ZendaPanel {
                 Flickable {
                     id: composerFlick
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(Math.max(composer.contentHeight, Theme.scaled(24)), Theme.scaled(140))
+                    Layout.preferredHeight: Math.min(Math.max(composerFlick.contentHeight, Theme.scaled(24)), Theme.scaled(140))
                     clip: true
                     contentWidth: width
-                    contentHeight: composer.contentHeight
+                    contentHeight: root.livePreview ? Math.max(composer.contentHeight, livePreviewText.contentHeight) : composer.contentHeight
+                    onContentHeightChanged: if (root.livePreview) contentY = Math.max(0, contentHeight - height)
                     boundsBehavior: Flickable.StopAtBounds
 
                     function ensureVisible(rect) {
@@ -491,7 +496,7 @@ ZendaPanel {
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
                         selectByMouse: true
-                        color: Theme.colors.text
+                        color: root.livePreview ? "transparent" : Theme.colors.text
                         selectionColor: Theme.colors.selection
                         font.family: Theme.font.body.family
                         font.pixelSize: Theme.scaled(15)
@@ -529,65 +534,37 @@ ZendaPanel {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        visible: composer.text === ""
-                        text: root.dictating ? "Habla; Ctrl+D o el micrófono terminan el dictado"
+                        visible: composer.text === "" && !root.livePreview
+                        text: root.dictating ? (ZendaStt.phase === "listening" ? "Escuchando…" : "Preparando el micrófono…")
                             : QuickPrompt.hasConversation ? "Responde a Dory…" : "Pregunta a Dory…"
                         color: Theme.colors.overlay
                         font: composer.font
                         elide: Text.ElideRight
                     }
-                }
 
-                // Live dictation
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: root.dictating
-                    spacing: Theme.spacing.sm
-
-                    Row {
-                        spacing: 2
-                        Layout.alignment: Qt.AlignVCenter
-                        Repeater {
-                            model: 4
-                            delegate: Rectangle {
-                                required property int index
-                                width: 3
-                                radius: 1.5
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: Theme.colors.error
-                                height: ZendaStt.audioActive ? 6 + 8 * Math.abs(Math.sin((waveTimer.tick + index * 2) / 2)) : 4
-                                Behavior on height { NumberAnimation { duration: 120 } }
-                            }
-                        }
-                        Timer {
-                            id: waveTimer
-                            property int tick: 0
-                            interval: 120
-                            repeat: true
-                            running: root.dictating && root.open
-                            onTriggered: tick++
-                        }
-                    }
+                    // Text before the cursor, the transcript (stable part in
+                    // full color, the rest dimmed) and the text after it.
                     Text {
-                        Layout.fillWidth: true
+                        id: livePreviewText
+                        width: composerFlick.width
+                        visible: root.livePreview
                         textFormat: Text.StyledText
-                        text: {
-                            const stable = ZendaStt.stableTranscript;
-                            const full = ZendaStt.transcript;
-                            if (full === "") {
-                                return ZendaStt.phase === "listening" ? "Escuchando…"
-                                    : ZendaStt.phase === "delivering" ? "Insertando…" : "Preparando el micrófono…";
-                            }
-                            const tail = full.startsWith(stable) ? full.slice(stable.length) : full;
-                            const escape = value => value.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-                            return escape(full.startsWith(stable) ? stable : "")
-                                + "<font color=\"" + Theme.colors.overlay + "\">" + escape(tail) + "</font>";
-                        }
-                        color: Theme.colors.textMuted
-                        font: Theme.font.caption
                         wrapMode: Text.Wrap
-                        maximumLineCount: 3
-                        elide: Text.ElideLeft
+                        color: Theme.colors.text
+                        font: composer.font
+                        text: {
+                            if (!root.livePreview) return "";
+                            const escape = value => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
+                            const before = composer.text.slice(0, composer.cursorPosition);
+                            const after = composer.text.slice(composer.cursorPosition);
+                            const glue = before !== "" && !/\s$/.test(before) ? " " : "";
+                            const full = ZendaStt.transcript;
+                            const stable = full.startsWith(ZendaStt.stableTranscript) ? ZendaStt.stableTranscript : "";
+                            return escape(before) + glue
+                                + "<font color=\"" + Theme.colors.text + "\">" + escape(stable) + "</font>"
+                                + "<font color=\"" + Theme.colors.overlay + "\">" + escape(full.slice(stable.length)) + "</font>"
+                                + escape(after);
+                        }
                     }
                 }
 
@@ -633,31 +610,41 @@ ZendaPanel {
                         onClicked: QuickPrompt.expanded = !QuickPrompt.expanded
                     }
                     RoundButton {
-                        icon: root.dictating ? "󰍭" : "󰍬"
+                        id: micButton
+                        icon: root.dictating ? "" : "󰍬"
                         fill: root.dictating ? Qt.alpha(Theme.colors.error, 0.18) : "transparent"
-                        iconColor: root.dictating ? Theme.colors.error : Theme.colors.overlay
+                        iconColor: Theme.colors.overlay
                         tooltip: root.dictating ? "Terminar el dictado (Ctrl+D)" : "Dictar (Ctrl+D)"
                         onClicked: root.toggleDictation()
 
-                        Rectangle {
+                        // Voice bars: they move with the microphone level and
+                        // rest low while preparing or in silence.
+                        Row {
                             anchors.centerIn: parent
-                            width: parent.width
-                            height: parent.height
-                            radius: Theme.rounding.full
-                            color: "transparent"
-                            border.width: 2
-                            border.color: Theme.colors.error
-                            visible: root.dictating && ZendaStt.audioActive
-                            SequentialAnimation on scale {
-                                running: root.dictating && ZendaStt.audioActive
-                                loops: Animation.Infinite
-                                NumberAnimation { from: 1; to: 1.35; duration: 700; easing.type: Easing.OutCubic }
+                            spacing: 2
+                            visible: root.dictating
+                            Repeater {
+                                model: 4
+                                delegate: Rectangle {
+                                    required property int index
+                                    readonly property bool live: ZendaStt.phase === "listening" && ZendaStt.audioActive
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 3
+                                    radius: 1.5
+                                    color: Theme.colors.error
+                                    opacity: ZendaStt.phase === "listening" ? 1 : 0.5
+                                    height: live ? 5 + 11 * Math.abs(Math.sin((voiceTimer.tick + index * 1.7) / 1.6)) : 4
+                                    Behavior on height { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                                }
                             }
-                            SequentialAnimation on opacity {
-                                running: root.dictating && ZendaStt.audioActive
-                                loops: Animation.Infinite
-                                NumberAnimation { from: 0.6; to: 0; duration: 700 }
-                            }
+                        }
+                        Timer {
+                            id: voiceTimer
+                            property int tick: 0
+                            interval: 110
+                            repeat: true
+                            running: root.dictating && root.open
+                            onTriggered: tick++
                         }
                     }
                     RoundButton {
