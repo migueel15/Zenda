@@ -14,7 +14,9 @@ func mcpCmd() *cobra.Command {
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			server := desktopmcp.NewServer(desktopmcp.ReadTools(desktopmcp.Deps{})...)
+			deps := desktopmcp.Deps{}
+			tools := append(desktopmcp.ReadTools(deps), desktopmcp.ActionTools(deps, shellIPC{cmd})...)
+			server := desktopmcp.NewServer(tools...)
 			return server.Serve(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout())
 		},
 	}

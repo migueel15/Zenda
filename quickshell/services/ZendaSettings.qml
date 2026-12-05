@@ -401,5 +401,9 @@ Singleton {
         function open() {
             root.showWindow();
         }
+
+        function openSection(label: string) {
+            root.openSection(label);
+        }
     }
 }

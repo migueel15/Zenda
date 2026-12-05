@@ -45,6 +45,16 @@ comando interactivo normal ni mezclar mensajes propios en su salida.
 | `desktop_clipboard` | El texto actual del portapapeles y, con `history_limit`, las entradas más recientes del historial. |
 | `zenda_settings` | Los valores del archivo de configuración de Zenda, sin secretos. |
 
+Además ofrece acciones, que cambian la pantalla. Sus descripciones piden al agente usarlas solo cuando el usuario lo solicita:
+
+| Herramienta | Qué hace |
+|---|---|
+| `desktop_focus_window` | Enfoca una ventana por su dirección. |
+| `desktop_move_window` | Mueve una ventana a un monitor o a un espacio de trabajo. |
+| `desktop_resize_window` | Da un tamaño absoluto a una ventana; si está en mosaico, la pasa a flotante. |
+| `desktop_place_window` | Coloca una ventana en una posición de su monitor; si está en mosaico, la pasa a flotante. |
+| `zenda_open_panel` | Abre un panel de Zenda (ver [Acciones de escritorio](desktop-actions.md)). |
+
 `desktop_screenshot` elige el monitor enfocado si no se indica otro. Por defecto
 reduce la captura con `grim -s` para que el lado largo no supere 1568 px;
 `full_resolution: true` conserva la resolución del monitor. Para capturar una

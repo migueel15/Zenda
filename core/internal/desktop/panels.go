@@ -24,7 +24,8 @@ type panel struct {
 // an IpcHandler that already exists in the running shell.
 var panels = map[string]panel{
 	"launcher":         {target: "launcher", function: "toggle", withArg: "toggleOnScreen"},
-	"settings":         {target: "settings", function: "open"},
+	"settings":         {target: "settings", function: "open", withArg: "openSection"},
+	"quick-prompt":     {target: "quickprompt", function: "toggle", withArg: "open"},
 	"theme-picker":     {target: "theme", function: "openPicker"},
 	"wallpaper-picker": {target: "wallpaper", function: "openPicker"},
 }
@@ -40,7 +41,7 @@ func Panels() []string {
 }
 
 // OpenPanel opens a named panel through the shell IPC. The only argument in use
-// is the optional screen name of the launcher.
+// is a launcher screen name, a settings section label or quick prompt text.
 func OpenPanel(ipc IPC, name, arg string) error {
 	name = strings.TrimSpace(name)
 	entry, ok := panels[name]

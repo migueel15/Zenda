@@ -1,6 +1,6 @@
 # Acciones de escritorio
 
-La CLI puede enfocar, mover y redimensionar ventanas de Hyprland, y abrir los paneles de la shell de Zenda. Estas acciones son la base de las herramientas que más adelante expondrá `zenda mcp`.
+La CLI puede enfocar, mover y redimensionar ventanas de Hyprland, y abrir los paneles de la shell de Zenda. `zenda mcp` expone estas mismas acciones como herramientas ([Escritorio por MCP](desktop-mcp.md)).
 
 ## Ventanas
 
@@ -30,6 +30,8 @@ zenda panel list
 zenda panel open launcher
 zenda panel open launcher DP-3
 zenda panel open settings
+zenda panel open settings Dictado
+zenda panel open quick-prompt
 zenda panel open theme-picker
 zenda panel open wallpaper-picker
 ```
@@ -39,13 +41,12 @@ Cada nombre corresponde a un `IpcHandler` que ya existe en la shell:
 | Panel | IPC | Argumento |
 |---|---|---|
 | `launcher` | `launcher toggle` | Monitor donde abrirlo (`toggleOnScreen`) |
-| `settings` | `settings open` | Ninguno; la sección se elige dentro de la ventana |
+| `settings` | `settings open` | Sección por su etiqueta (`openSection`), p. ej. `Dictado` |
+| `quick-prompt` | `quickprompt toggle` | Texto inicial del prompt (`open`) |
 | `theme-picker` | `theme openPicker` | Ninguno; se abre en el monitor con foco |
 | `wallpaper-picker` | `wallpaper openPicker` | Ninguno; se abre en el monitor con foco |
 
 La shell tiene que estar en ejecución; si no lo está, el comando lo indica y sugiere `zenda shell run`. Un panel desconocido devuelve un error que enumera los válidos.
-
-La sección de los ajustes no se puede pedir por IPC con la shell actual: `settings open` solo muestra la ventana y la sección se elige dentro de ella.
 
 ## Implementación
 
