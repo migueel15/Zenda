@@ -51,6 +51,16 @@ Singleton {
     property string pendingPrompt: ""
 
     readonly property bool open: OverlayService.currentPanel === "quickprompt"
+    // The conversation stays folded under the composer until the user unfolds
+    // it; the choice survives closing and reopening the panel.
+    property bool expanded: false
+    readonly property bool hasConversation: root.messages.length > 0
+    readonly property string lastReply: {
+        for (let index = root.messages.length - 1; index >= 0; index--) {
+            if (root.messages[index].role === "assistant") return root.messages[index].text;
+        }
+        return "";
+    }
 
     readonly property var modelEntries: {
         const entries = [];
@@ -202,6 +212,21 @@ Singleton {
         root.saveSelection();
     }
 
+    function chooseModelEntry(provider, slug, effort) {
+        const entry = root.modelEntries.find(candidate => candidate.provider === provider && candidate.slug === slug);
+        if (!entry) return;
+        root.provider = entry.provider;
+        root.model = entry.slug;
+        root.effort = entry.efforts.indexOf(effort) !== -1 ? effort : "";
+        root.saveSelection();
+    }
+
+    function chooseProjectId(id) {
+        if (id !== "" && !root.projects.some(project => project.id === id)) return;
+        root.projectId = id;
+        root.saveSelection();
+    }
+
     function chooseProject(label) {
         const entry = root.projectEntries.find(candidate => candidate.label === label);
         if (!entry) return;
@@ -263,6 +288,7 @@ Singleton {
         }
         root.messages = [];
         root.activity = [];
+        root.expanded = false;
         root.threadId = "";
         root.threadUrl = "";
         root.streaming = false;

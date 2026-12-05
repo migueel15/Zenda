@@ -19,37 +19,47 @@ que llega con la tarea #90.
 
 ## Uso
 
-El campo de texto admite varias líneas:
+El panel se abre como un compositor compacto bajo la barra: el campo de texto
+y, debajo, la barra de herramientas con el modelo, el proyecto, el micrófono y
+el botón de enviar. No muestra ninguna conversación hasta que se envía un
+mensaje.
 
-- `Enter` envía el prompt.
-- `Shift + Enter` añade una línea.
-- `Esc` cierra el panel.
+| Atajo | Acción |
+|---|---|
+| `Enter` | Enviar |
+| `Shift + Enter` | Nueva línea |
+| `Ctrl + M` | Selector de modelo y razonamiento |
+| `Ctrl + P` | Selector de proyecto |
+| `Ctrl + D` | Iniciar o terminar el dictado |
+| `Ctrl + E` | Desplegar o plegar la conversación |
+| `Ctrl + N` | Conversación nueva |
+| `Esc` | Cerrar el selector abierto o, si no hay ninguno, el panel |
 
-El botón del micrófono inicia o termina un dictado con el servicio de dictado de
-Zenda. El panel conserva el foco de teclado, así que el texto final se pega en
-el campo, en la posición del cursor. Con el modo de entrega «Solo
-portapapeles» el texto queda en el portapapeles y hay que pegarlo a mano; el
-modo predeterminado «Pegar directamente» lo inserta en el campo.
+Tras enviar, el compositor muestra una línea con el estado o el principio de la
+respuesta. Esa línea, el botón con la flecha o `Ctrl + E` despliegan la
+conversación: el panel crece hacia abajo, el compositor baja y el hilo aparece
+encima, con botones para abrirlo en Dory o empezar uno nuevo. Mientras Dory
+responde, el botón de enviar pasa a ser «Detener».
 
-Antes de enviar se eligen el modelo y, si el modelo lo admite, el esfuerzo. El
-selector de modelo muestra «proveedor › modelo». El selector de proyecto
-incluye «Sin proyecto», que crea el hilo en la carpeta temporal de Dory. Las
-elecciones se guardan en las claves `ZENDA_QUICKPROMPT_*` y se reutilizan en la
-siguiente apertura.
+El selector de modelo sigue al del compositor de Dory: un buscador sobre tres
+columnas (proveedores, sus modelos y los niveles de razonamiento del modelo
+elegido). Al escribir se busca en todos los proveedores; las flechas mueven la
+selección y `Enter` elige el modelo. El selector de proyecto incluye «Sin
+proyecto», que crea el hilo en la carpeta temporal de Dory. Las elecciones se
+guardan en las claves `ZENDA_QUICKPROMPT_*` y se reutilizan en la siguiente
+apertura.
 
-Durante la respuesta:
+El micrófono usa el dictado de Zenda. Mientras se habla, el compositor muestra
+la transcripción en vivo y el borde se tiñe. Al terminar, el texto se inserta en
+el campo, en la posición del cursor: con «Pegar directamente» lo pega Zenda,
+porque el panel conserva el foco de teclado, y con «Solo portapapeles» lo
+inserta el propio panel.
 
-- El texto del asistente se dibuja con Markdown y crece en streaming.
-- Las herramientas que usa Dory aparecen como líneas atenuadas bajo la
-  respuesta.
-- «Detener» interrumpe el turno con `zenda dory interrupt`.
-- «Nuevo» empieza una conversación nueva; si hay una respuesta en curso, la
-  interrumpe y descarta sus eventos.
-- «Abrir en Dory» abre en el navegador el hilo actual.
-
-Los mensajes siguientes continúan el mismo hilo aunque se cierre y se vuelva a
-abrir el panel. Cerrar la shell pierde el hilo actual: la conversación sigue en
-Dory, pero el panel empieza de cero.
+Las herramientas que usa Dory aparecen como líneas atenuadas sobre la respuesta.
+«Nuevo» interrumpe una respuesta en curso y descarta sus eventos. Los mensajes
+siguientes continúan el mismo hilo aunque se cierre y se vuelva a abrir el
+panel. Cerrar la shell pierde el hilo actual: la conversación sigue en Dory,
+pero el panel empieza de cero.
 
 ## Ajustes
 

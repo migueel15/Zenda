@@ -3,30 +3,59 @@ import QtQuick.Layouts
 import Quickshell
 import qs.common
 import qs.common.components
-import qs.common.components.controls
+import qs.common.components.icons
 import qs.services
 
-// Quick prompt for Dory. It unfolds from the bar like the launcher; the thread,
+// Quick prompt for Dory. It opens as a compact composer under the bar. Once a
+// message is sent, a toggle unfolds the conversation: the panel grows, the
+// composer slides to the bottom and the thread appears above it. The thread,
 // catalogs, streaming and IPC live in QuickPrompt.
 ZendaPanel {
     id: root
 
-    property bool viewReady: false
-
-    name: "quickprompt"
-    padding: 16
-    targetWidth: Math.min(Theme.scaled(720), parent.width - 24)
-    targetHeight: Math.min(Theme.scaled(600), Math.max(0, parent.height - Theme.barSize - 20)) - 2 * padding
-    targetX: parent.width / 2 - width / 2
-
-    readonly property bool awaitingText: {
-        const last = QuickPrompt.messages[QuickPrompt.messages.length - 1];
-        return QuickPrompt.streaming && (!last || last.role !== "assistant" || last.text === "");
+    // Breathing value for the "responding" dots.
+    property real pulse: 1
+    SequentialAnimation on pulse {
+        running: QuickPrompt.streaming && root.open
+        loops: Animation.Infinite
+        NumberAnimation { to: 0.3; duration: 600; easing.type: Easing.InOutSine }
+        NumberAnimation { to: 1; duration: 600; easing.type: Easing.InOutSine }
     }
 
+    // "" (closed), "model" or "project".
+    property string picker: ""
+    // True while a dictation started or shown here feeds the composer.
+    readonly property bool dictating: ZendaStt.dictationRequested
+        || ["starting", "listening", "stopping", "delivering"].indexOf(ZendaStt.phase) !== -1
+    readonly property bool pasteDirect: String(ZendaSettings.values.ZENDA_STT_PASTE_MODE || "paste") !== "clipboard"
+    readonly property bool showChat: QuickPrompt.expanded && QuickPrompt.hasConversation
+    readonly property bool awaitingText: QuickPrompt.streaming && QuickPrompt.lastReply === ""
+
+    readonly property real maxHeight: Math.max(0, parent.height - Theme.barSize - 20) - 2 * padding
+    readonly property real composerHeight: composerCard.implicitHeight
+    readonly property real pickerHeight: root.picker === "" ? 0 : pickerBox.implicitHeight + Theme.spacing.sm
+
+    name: "quickprompt"
+    padding: Theme.spacing.md
+    targetWidth: Math.min(Theme.scaled(680), parent.width - 24)
+    // Unfolded, the panel grows with the conversation up to a cap and then
+    // scrolls; folded, it is just the composer and an open picker.
+    targetHeight: root.showChat
+        ? Math.min(root.maxHeight, Theme.scaled(640), Math.max(Theme.scaled(300),
+            chatHeader.implicitHeight + chatColumn.implicitHeight + 3 * Theme.spacing.sm
+            + root.composerHeight + root.pickerHeight))
+        : Math.min(root.maxHeight, root.composerHeight + root.pickerHeight)
+    targetX: parent.width / 2 - width / 2
+
     function prepareOpen() {
-        if (!root.open) return;
-        composer.text = QuickPrompt.initialText;
+        if (!root.open) {
+            root.picker = "";
+            return;
+        }
+        if (QuickPrompt.initialText !== "") {
+            composer.text = QuickPrompt.initialText;
+            composer.cursorPosition = composer.length;
+        }
         QuickPrompt.initialText = "";
         root.scrollToEnd();
         Qt.callLater(() => {
@@ -34,10 +63,8 @@ ZendaPanel {
         });
     }
     onOpenChanged: prepareOpen()
-    Component.onCompleted: {
-        root.viewReady = true;
-        root.prepareOpen();
-    }
+    Component.onCompleted: root.prepareOpen()
+
     // The IPC can send text while the panel is already open.
     Connections {
         target: QuickPrompt
@@ -47,6 +74,35 @@ ZendaPanel {
             QuickPrompt.initialText = "";
             composer.forceActiveFocus();
         }
+        function onMessagesChanged() { if (root.showChat) root.scrollToEnd(); }
+        function onActivityChanged() { if (root.showChat) root.scrollToEnd(); }
+        function onExpandedChanged() { if (root.showChat) root.scrollToEnd(); }
+    }
+
+    // Dictation: the live transcript shows under the text while speaking. In
+    // paste mode Zenda pastes the final text into the focused composer; in
+    // clipboard mode the panel inserts it itself.
+    Connections {
+        target: ZendaStt
+        function onPhaseChanged() {
+            if (!root.open) return;
+            if (ZendaStt.phase === "stopping" || ZendaStt.phase === "delivering")
+                composer.forceActiveFocus();
+            if (ZendaStt.phase === "delivering" && !root.pasteDirect && ZendaStt.transcript.trim() !== "")
+                root.insertText(ZendaStt.transcript.trim());
+        }
+    }
+
+    function insertText(text) {
+        const before = composer.text.slice(0, composer.cursorPosition);
+        const glue = before !== "" && !/\s$/.test(before) ? " " : "";
+        composer.insert(composer.cursorPosition, glue + text);
+    }
+
+    function toggleDictation() {
+        root.picker = "";
+        ZendaStt.toggle();
+        composer.forceActiveFocus();
     }
 
     function submit() {
@@ -54,8 +110,27 @@ ZendaPanel {
         if (text === "" || QuickPrompt.streaming) return;
         if (QuickPrompt.send(text)) {
             composer.text = "";
+            root.picker = "";
             composer.forceActiveFocus();
         }
+    }
+
+    function togglePicker(name) {
+        root.picker = root.picker === name ? "" : name;
+        if (root.picker === "model") modelPicker.reset();
+        else if (root.picker === "project") projectPicker.reset();
+        else composer.forceActiveFocus();
+    }
+
+    function closePicker() {
+        root.picker = "";
+        composer.forceActiveFocus();
+    }
+
+    function newConversation() {
+        QuickPrompt.reset();
+        root.picker = "";
+        composer.forceActiveFocus();
     }
 
     function scrollToEnd() {
@@ -63,311 +138,683 @@ ZendaPanel {
             chat.contentY = Math.max(0, chat.contentHeight - chat.height);
         });
     }
-    Connections {
-        target: QuickPrompt
-        function onMessagesChanged() { if (root.open) root.scrollToEnd(); }
-        function onActivityChanged() { if (root.open) root.scrollToEnd(); }
-        function onStreamingChanged() { if (root.open) root.scrollToEnd(); }
+
+    // Compact toolbar chip: icon, label and a caret, like Dory's composer.
+    component Chip: Rectangle {
+        id: chip
+        property string icon: ""
+        property color iconColor: Theme.colors.overlay
+        property string label: ""
+        property string detail: ""
+        property bool active: false
+        signal clicked
+
+        implicitHeight: Theme.scaled(30)
+        implicitWidth: chipRow.implicitWidth + 2 * Theme.spacing.sm
+        radius: Theme.rounding.small
+        color: chip.active ? Theme.colors.surfaceVariant
+            : chipHover.hovered ? Qt.alpha(Theme.colors.surfaceVariant, 0.7) : "transparent"
+        Behavior on color { ColorAnimation { duration: Theme.motion.fast } }
+
+        RowLayout {
+            id: chipRow
+            anchors.fill: parent
+            anchors.leftMargin: Theme.spacing.sm
+            anchors.rightMargin: Theme.spacing.sm
+            spacing: Theme.spacing.xs
+
+            ZendaIcon {
+                visible: chip.icon !== ""
+                text: chip.icon
+                color: chip.iconColor
+                font.pixelSize: Theme.scaled(14)
+            }
+            Text {
+                Layout.fillWidth: true
+                Layout.maximumWidth: Theme.scaled(200)
+                text: chip.label
+                color: Theme.colors.text
+                font: Theme.font.caption
+                elide: Text.ElideRight
+            }
+            Text {
+                visible: chip.detail !== ""
+                text: "· " + chip.detail
+                color: Theme.colors.overlay
+                font: Theme.font.caption
+            }
+            ZendaIcon {
+                text: chip.active ? "󰅃" : "󰅀"
+                color: Theme.colors.overlay
+                font.pixelSize: Theme.scaled(12)
+            }
+        }
+        HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: chip.clicked() }
+    }
+
+    // Round action button of the composer (dictation, send, stop).
+    component RoundButton: Rectangle {
+        id: button
+        property string icon: ""
+        property color fill: "transparent"
+        property color iconColor: Theme.colors.text
+        property string tooltip: ""
+        signal clicked
+
+        implicitWidth: Theme.scaled(34)
+        implicitHeight: Theme.scaled(34)
+        radius: Theme.rounding.full
+        color: button.fill
+        opacity: button.enabled ? 1 : 0.35
+        scale: buttonTap.pressed ? Theme.motion.pressScale : 1
+        Behavior on color { ColorAnimation { duration: Theme.motion.fast } }
+        Behavior on opacity { NumberAnimation { duration: Theme.motion.fast } }
+        Behavior on scale { SpringAnimation { spring: Theme.motion.spring + 1; damping: Theme.motion.damping } }
+        Accessible.role: Accessible.Button
+        Accessible.name: button.tooltip
+
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: Theme.colors.text
+            opacity: buttonHover.hovered && button.enabled ? 0.08 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.motion.fast } }
+        }
+        ZendaIcon {
+            anchors.centerIn: parent
+            text: button.icon
+            color: button.iconColor
+            font.pixelSize: Theme.scaled(16)
+        }
+        HoverHandler { id: buttonHover; enabled: button.enabled; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: buttonTap; enabled: button.enabled; onTapped: button.clicked() }
     }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: Theme.spacing.sm
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.spacing.sm
-
-            Text {
-                text: "Dory"
-                color: Theme.colors.primary
-                font: Theme.font.title
-            }
-            Rectangle {
-                width: 8
-                height: 8
-                radius: Theme.rounding.full
-                color: QuickPrompt.statusColor
-            }
-            Text {
-                Layout.fillWidth: true
-                text: QuickPrompt.statusLabel
-                color: Theme.colors.overlay
-                font: Theme.font.caption
-                elide: Text.ElideRight
-            }
-            ZendaIconButton {
-                icon: "󰅖"
-                accessibleLabel: "Cerrar el prompt rápido"
-                onClicked: QuickPrompt.close()
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            visible: QuickPrompt.statusNotice !== ""
-            implicitHeight: noticeRow.implicitHeight + 2 * Theme.spacing.sm
-            radius: Theme.rounding.normal
-            color: Qt.alpha(Theme.colors.warning, 0.12)
-            border.width: 1
-            border.color: Qt.alpha(Theme.colors.warning, 0.4)
-
-            RowLayout {
-                id: noticeRow
-                anchors.fill: parent
-                anchors.margins: Theme.spacing.sm
-                spacing: Theme.spacing.sm
-                Text {
-                    Layout.fillWidth: true
-                    text: QuickPrompt.statusNotice
-                    color: Theme.colors.text
-                    font: Theme.font.body
-                    wrapMode: Text.Wrap
-                }
-                ZendaButton {
-                    label: "Ajustes"
-                    onClicked: ZendaSettings.openSection("Dory")
-                }
-            }
-        }
-
-        Flickable {
-            id: chat
+        // ── Conversation, unfolded above the composer ─────────────────────
+        ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            contentWidth: width
-            contentHeight: chatColumn.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
-
-            Column {
-                id: chatColumn
-                width: chat.width
-                spacing: Theme.spacing.sm
-                onHeightChanged: if (root.open) root.scrollToEnd()
-
-                Repeater {
-                    model: QuickPrompt.messages
-
-                    delegate: Item {
-                        id: message
-                        required property var modelData
-                        width: chatColumn.width
-                        height: message.modelData.role === "user" ? userBubble.height : assistantText.height
-
-                        Rectangle {
-                            id: userBubble
-                            visible: message.modelData.role === "user"
-                            anchors.right: parent.right
-                            width: Math.min(message.width * 0.82, Theme.scaled(520))
-                            height: userText.implicitHeight + 2 * Theme.spacing.sm
-                            radius: Theme.rounding.normal
-                            color: Theme.colors.selection
-
-                            Text {
-                                id: userText
-                                anchors.fill: parent
-                                anchors.margins: Theme.spacing.sm
-                                text: message.modelData.text
-                                color: Theme.colors.text
-                                font: Theme.font.body
-                                wrapMode: Text.Wrap
-                            }
-                        }
-
-                        TextEdit {
-                            id: assistantText
-                            visible: message.modelData.role === "assistant"
-                            width: message.width
-                            height: message.modelData.role === "assistant" ? contentHeight : 0
-                            text: message.modelData.role === "assistant" ? message.modelData.text : ""
-                            textFormat: TextEdit.MarkdownText
-                            readOnly: true
-                            selectByMouse: true
-                            wrapMode: TextEdit.Wrap
-                            color: Theme.colors.text
-                            font: Theme.font.body
-                            activeFocusOnTab: false
-                        }
-                    }
-                }
-
-                Repeater {
-                    model: QuickPrompt.activity
-
-                    delegate: Row {
-                        required property var modelData
-                        width: chatColumn.width
-                        spacing: Theme.spacing.xs
-
-                        Text {
-                            text: "󰆍"
-                            color: Theme.colors.overlay
-                            font.family: Theme.iconFamily
-                            font.pixelSize: Theme.scaled(11)
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Text {
-                            width: chatColumn.width - Theme.scaled(20)
-                            text: (modelData.name ? modelData.name + " · " : "") + (modelData.title || "")
-                            color: Theme.colors.overlay
-                            font: Theme.font.caption
-                            wrapMode: Text.Wrap
-                        }
-                    }
-                }
-
-                Text {
-                    width: chatColumn.width
-                    visible: root.awaitingText
-                    text: "Pensando…"
-                    color: Theme.colors.overlay
-                    font: Theme.font.caption
-                }
-
-                Text {
-                    width: chatColumn.width
-                    visible: QuickPrompt.messages.length === 0
-                    text: "Pregunta a Dory. El hilo continúa con los siguientes mensajes hasta que pulses Nuevo."
-                    color: Theme.colors.overlay
-                    font: Theme.font.body
-                    wrapMode: Text.Wrap
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.spacing.sm
-
-            ZendaSelect {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                placeholder: "Modelo"
-                options: QuickPrompt.modelLabels
-                value: QuickPrompt.selectedModelLabel
-                enabled: options.length > 0
-                onChosen: label => QuickPrompt.chooseModel(label)
-            }
-            ZendaSelect {
-                visible: QuickPrompt.effortLabels.length > 1
-                Layout.preferredWidth: Theme.scaled(120)
-                placeholder: "Esfuerzo"
-                options: QuickPrompt.effortLabels
-                value: QuickPrompt.selectedEffortLabel
-                onChosen: label => QuickPrompt.chooseEffort(label)
-            }
-            ZendaSelect {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                placeholder: "Proyecto"
-                options: QuickPrompt.projectLabels
-                value: QuickPrompt.selectedProjectLabel
-                onChosen: label => QuickPrompt.chooseProject(label)
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.spacing.sm
-
-            Text {
-                Layout.fillWidth: true
-                visible: QuickPrompt.error !== ""
-                text: QuickPrompt.error
-                color: Theme.colors.error
-                font: Theme.font.caption
-                elide: Text.ElideRight
-            }
-            ZendaButton {
-                visible: QuickPrompt.streaming
-                label: QuickPrompt.stopping ? "Deteniendo…" : "Detener"
-                enabled: !QuickPrompt.stopping
-                onClicked: QuickPrompt.stop()
-            }
-            ZendaButton {
-                label: "Nuevo"
-                onClicked: {
-                    QuickPrompt.reset();
-                    composer.forceActiveFocus();
-                }
-            }
-            ZendaButton {
-                label: "Abrir en Dory"
-                enabled: QuickPrompt.threadUrl !== ""
-                onClicked: Qt.openUrlExternally(QuickPrompt.threadUrl)
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(Math.max(composerFlick.contentHeight + 2 * Theme.spacing.sm, Theme.scaled(46)), Theme.scaled(110))
-            radius: Theme.rounding.control
-            color: Theme.colors.surface
-            border.width: 1
-            border.color: composer.activeFocus ? Theme.colors.focus : Theme.colors.border
+            visible: root.showChat
+            spacing: Theme.spacing.xs
 
             RowLayout {
-                anchors.fill: parent
-                anchors.margins: Theme.spacing.sm
+                id: chatHeader
+                Layout.fillWidth: true
                 spacing: Theme.spacing.sm
 
+                Rectangle {
+                    width: 7
+                    height: 7
+                    radius: Theme.rounding.full
+                    color: QuickPrompt.streaming ? Theme.colors.primary : QuickPrompt.statusColor
+                    opacity: QuickPrompt.streaming ? root.pulse : 1
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: QuickPrompt.streaming ? "Dory está respondiendo…" : "Conversación con Dory"
+                    color: Theme.colors.overlay
+                    font: Theme.font.caption
+                    elide: Text.ElideRight
+                }
+                RoundButton {
+                    implicitWidth: Theme.scaled(28)
+                    implicitHeight: Theme.scaled(28)
+                    icon: "󰏌"
+                    iconColor: Theme.colors.overlay
+                    tooltip: "Abrir el hilo en Dory"
+                    enabled: QuickPrompt.threadUrl !== ""
+                    onClicked: Qt.openUrlExternally(QuickPrompt.threadUrl)
+                }
+                RoundButton {
+                    implicitWidth: Theme.scaled(28)
+                    implicitHeight: Theme.scaled(28)
+                    icon: "󰐕"
+                    iconColor: Theme.colors.overlay
+                    tooltip: "Nueva conversación (Ctrl+N)"
+                    onClicked: root.newConversation()
+                }
+            }
+
+            Flickable {
+                id: chat
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                contentWidth: width
+                contentHeight: chatColumn.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+
+                Column {
+                    id: chatColumn
+                    width: chat.width
+                    spacing: Theme.spacing.md
+                    onHeightChanged: if (root.showChat) root.scrollToEnd()
+
+                    Repeater {
+                        model: QuickPrompt.messages
+
+                        delegate: Item {
+                            id: message
+                            required property var modelData
+                            required property int index
+                            readonly property bool user: modelData.role === "user"
+                            readonly property bool last: index === QuickPrompt.messages.length - 1
+                            width: chatColumn.width
+                            height: user ? userBubble.height : assistantColumn.implicitHeight
+
+                            Rectangle {
+                                id: userBubble
+                                visible: message.user
+                                anchors.right: parent.right
+                                width: Math.min(userText.implicitWidth + 2 * Theme.spacing.md, message.width * 0.8)
+                                height: userText.implicitHeight + 2 * Theme.spacing.sm
+                                radius: Theme.rounding.large
+                                color: Theme.colors.selection
+
+                                Text {
+                                    id: userText
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Theme.spacing.md
+                                    anchors.rightMargin: Theme.spacing.md
+                                    anchors.topMargin: Theme.spacing.sm
+                                    anchors.bottomMargin: Theme.spacing.sm
+                                    text: message.modelData.text
+                                    color: Theme.colors.text
+                                    font: Theme.font.body
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+
+                            Column {
+                                id: assistantColumn
+                                visible: !message.user
+                                width: message.width
+                                spacing: Theme.spacing.xs
+
+                                // Tool activity of the turn in progress.
+                                Repeater {
+                                    model: message.last ? QuickPrompt.activity : []
+                                    delegate: Row {
+                                        required property var modelData
+                                        spacing: Theme.spacing.xs
+                                        ZendaIcon {
+                                            text: "󰘦"
+                                            color: Theme.colors.overlay
+                                            font.pixelSize: Theme.scaled(11)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+                                        Text {
+                                            width: assistantColumn.width - Theme.scaled(20)
+                                            text: (modelData.name ? modelData.name + " · " : "") + (modelData.title || "")
+                                            color: Theme.colors.overlay
+                                            font: Theme.font.caption
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                }
+
+                                TextEdit {
+                                    visible: text !== ""
+                                    width: parent.width
+                                    text: message.user ? "" : message.modelData.text
+                                    textFormat: TextEdit.MarkdownText
+                                    readOnly: true
+                                    selectByMouse: true
+                                    wrapMode: TextEdit.Wrap
+                                    color: Theme.colors.text
+                                    font: Theme.font.body
+                                    activeFocusOnTab: false
+                                }
+
+                                Text {
+                                    visible: message.last && root.awaitingText
+                                    text: "Pensando…"
+                                    color: Theme.colors.overlay
+                                    font: Theme.font.caption
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Composer ──────────────────────────────────────────────────────
+        Rectangle {
+            id: composerCard
+            Layout.fillWidth: true
+            Layout.preferredHeight: implicitHeight
+            implicitHeight: composerColumn.implicitHeight + 2 * Theme.spacing.md
+            radius: Theme.rounding.large
+            color: Theme.colors.surface
+            border.width: 1
+            border.color: root.dictating ? Qt.alpha(Theme.colors.error, 0.55)
+                : composer.activeFocus ? Qt.alpha(Theme.colors.focus, 0.6) : Theme.colors.border
+            Behavior on border.color { ColorAnimation { duration: Theme.motion.normal } }
+
+            ColumnLayout {
+                id: composerColumn
+                anchors.fill: parent
+                anchors.margins: Theme.spacing.md
+                spacing: Theme.spacing.sm
+
+                // Setup notice
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: QuickPrompt.statusNotice !== ""
+                    spacing: Theme.spacing.sm
+                    ZendaIcon {
+                        text: "󰀦"
+                        color: Theme.colors.warning
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: QuickPrompt.statusNotice
+                        color: Theme.colors.textMuted
+                        font: Theme.font.caption
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        text: "Ajustes"
+                        color: Theme.colors.primary
+                        font: Theme.font.caption
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: ZendaSettings.openSection("Dory") }
+                    }
+                }
+
+                // Folded reply: one line that unfolds the conversation.
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: QuickPrompt.hasConversation && !QuickPrompt.expanded
+                    implicitHeight: Theme.scaled(30)
+                    radius: Theme.rounding.small
+                    color: previewHover.hovered ? Theme.colors.surfaceVariant : Theme.colors.surfaceRaised
+                    Behavior on color { ColorAnimation { duration: Theme.motion.fast } }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.spacing.sm
+                        anchors.rightMargin: Theme.spacing.sm
+                        spacing: Theme.spacing.sm
+                        Rectangle {
+                            width: 6
+                            height: 6
+                            radius: Theme.rounding.full
+                            color: QuickPrompt.streaming ? Theme.colors.primary
+                                : QuickPrompt.error !== "" ? Theme.colors.error : Theme.colors.success
+                            opacity: QuickPrompt.streaming ? root.pulse : 1
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: QuickPrompt.error !== "" ? QuickPrompt.error
+                                : root.awaitingText ? "Dory está pensando…"
+                                : QuickPrompt.lastReply.replace(/\s+/g, " ").trim()
+                            color: QuickPrompt.error !== "" ? Theme.colors.error : Theme.colors.textMuted
+                            font: Theme.font.caption
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            text: "Ver conversación"
+                            color: Theme.colors.primary
+                            font: Theme.font.caption
+                        }
+                    }
+                    HoverHandler { id: previewHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: QuickPrompt.expanded = true }
+                }
+
+                // Input
                 Flickable {
                     id: composerFlick
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Layout.preferredHeight: Math.min(Math.max(composer.contentHeight, Theme.scaled(24)), Theme.scaled(140))
                     clip: true
                     contentWidth: width
                     contentHeight: composer.contentHeight
                     boundsBehavior: Flickable.StopAtBounds
 
+                    function ensureVisible(rect) {
+                        if (contentY >= rect.y) contentY = rect.y;
+                        else if (contentY + height <= rect.y + rect.height) contentY = rect.y + rect.height - height;
+                    }
+
                     TextEdit {
                         id: composer
                         width: composerFlick.width
-                        height: contentHeight
+                        height: Math.max(contentHeight, composerFlick.height)
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
                         selectByMouse: true
                         color: Theme.colors.text
-                        font: Theme.font.body
+                        selectionColor: Theme.colors.selection
+                        font.family: Theme.font.body.family
+                        font.pixelSize: Theme.scaled(15)
+                        onCursorRectangleChanged: composerFlick.ensureVisible(cursorRectangle)
                         Keys.onPressed: event => {
+                            const ctrl = event.modifiers & Qt.ControlModifier;
                             if (event.key === Qt.Key_Escape) {
-                                QuickPrompt.close();
+                                if (root.picker !== "") root.closePicker();
+                                else QuickPrompt.close();
                                 event.accepted = true;
                             } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                     && !(event.modifiers & Qt.ShiftModifier)) {
                                 root.submit();
+                                event.accepted = true;
+                            } else if (ctrl && event.key === Qt.Key_M) {
+                                root.togglePicker("model");
+                                event.accepted = true;
+                            } else if (ctrl && event.key === Qt.Key_P) {
+                                root.togglePicker("project");
+                                event.accepted = true;
+                            } else if (ctrl && event.key === Qt.Key_D) {
+                                root.toggleDictation();
+                                event.accepted = true;
+                            } else if (ctrl && event.key === Qt.Key_N) {
+                                root.newConversation();
+                                event.accepted = true;
+                            } else if (ctrl && event.key === Qt.Key_E && QuickPrompt.hasConversation) {
+                                QuickPrompt.expanded = !QuickPrompt.expanded;
                                 event.accepted = true;
                             }
                         }
                     }
 
                     Text {
-                        anchors.fill: parent
-                        z: 1
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
                         visible: composer.text === ""
-                        text: "Pregunta a Dory · Enter envía · Shift+Enter salta de línea"
+                        text: root.dictating ? "Habla; Ctrl+D o el micrófono terminan el dictado"
+                            : QuickPrompt.hasConversation ? "Responde a Dory…" : "Pregunta a Dory…"
                         color: Theme.colors.overlay
-                        font: Theme.font.body
+                        font: composer.font
                         elide: Text.ElideRight
-                        verticalAlignment: Text.AlignVCenter
                     }
                 }
 
-                ZendaIconButton {
-                    icon: "󰍬"
-                    accessibleLabel: ZendaStt.dictationRequested ? "Terminar el dictado" : "Dictar"
-                    active: ZendaStt.dictationRequested
-                    onClicked: {
-                        ZendaStt.toggle();
-                        Qt.callLater(() => composer.forceActiveFocus());
+                // Live dictation
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.dictating
+                    spacing: Theme.spacing.sm
+
+                    Row {
+                        spacing: 2
+                        Layout.alignment: Qt.AlignVCenter
+                        Repeater {
+                            model: 4
+                            delegate: Rectangle {
+                                required property int index
+                                width: 3
+                                radius: 1.5
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: Theme.colors.error
+                                height: ZendaStt.audioActive ? 6 + 8 * Math.abs(Math.sin((waveTimer.tick + index * 2) / 2)) : 4
+                                Behavior on height { NumberAnimation { duration: 120 } }
+                            }
+                        }
+                        Timer {
+                            id: waveTimer
+                            property int tick: 0
+                            interval: 120
+                            repeat: true
+                            running: root.dictating && root.open
+                            onTriggered: tick++
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.StyledText
+                        text: {
+                            const stable = ZendaStt.stableTranscript;
+                            const full = ZendaStt.transcript;
+                            if (full === "") {
+                                return ZendaStt.phase === "listening" ? "Escuchando…"
+                                    : ZendaStt.phase === "delivering" ? "Insertando…" : "Preparando el micrófono…";
+                            }
+                            const tail = full.startsWith(stable) ? full.slice(stable.length) : full;
+                            const escape = value => value.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+                            return escape(full.startsWith(stable) ? stable : "")
+                                + "<font color=\"" + Theme.colors.overlay + "\">" + escape(tail) + "</font>";
+                        }
+                        color: Theme.colors.textMuted
+                        font: Theme.font.caption
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        elide: Text.ElideLeft
                     }
                 }
-                ZendaButton {
-                    label: "Enviar"
-                    primary: true
-                    enabled: composer.text.trim() !== "" && !QuickPrompt.streaming
-                    onClicked: root.submit()
+
+                // Toolbar
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spacing.xs
+
+                    Chip {
+                        Layout.minimumWidth: 0
+                        icon: "󰚩"
+                        iconColor: Theme.colors.primary
+                        label: QuickPrompt.selectedModelName || (QuickPrompt.modelsLoaded ? "Elegir modelo" : "Cargando…")
+                        detail: QuickPrompt.effort !== "" ? QuickPrompt.effortLabel(QuickPrompt.effort) : ""
+                        active: root.picker === "model"
+                        enabled: QuickPrompt.modelEntries.length > 0
+                        onClicked: root.togglePicker("model")
+                    }
+                    Chip {
+                        Layout.minimumWidth: 0
+                        icon: QuickPrompt.projectId === "" ? "󰉖" : "󰉋"
+                        label: QuickPrompt.selectedProjectLabel
+                        active: root.picker === "project"
+                        onClicked: root.togglePicker("project")
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Text {
+                        visible: QuickPrompt.error !== "" && !QuickPrompt.hasConversation
+                        Layout.maximumWidth: Theme.scaled(220)
+                        text: QuickPrompt.error
+                        color: Theme.colors.error
+                        font: Theme.font.caption
+                        elide: Text.ElideRight
+                    }
+
+                    RoundButton {
+                        visible: QuickPrompt.hasConversation
+                        icon: QuickPrompt.expanded ? "󰅃" : "󰅀"
+                        iconColor: Theme.colors.overlay
+                        tooltip: QuickPrompt.expanded ? "Plegar la conversación (Ctrl+E)" : "Ver la conversación (Ctrl+E)"
+                        onClicked: QuickPrompt.expanded = !QuickPrompt.expanded
+                    }
+                    RoundButton {
+                        icon: root.dictating ? "󰍭" : "󰍬"
+                        fill: root.dictating ? Qt.alpha(Theme.colors.error, 0.18) : "transparent"
+                        iconColor: root.dictating ? Theme.colors.error : Theme.colors.overlay
+                        tooltip: root.dictating ? "Terminar el dictado (Ctrl+D)" : "Dictar (Ctrl+D)"
+                        onClicked: root.toggleDictation()
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: parent.width
+                            height: parent.height
+                            radius: Theme.rounding.full
+                            color: "transparent"
+                            border.width: 2
+                            border.color: Theme.colors.error
+                            visible: root.dictating && ZendaStt.audioActive
+                            SequentialAnimation on scale {
+                                running: root.dictating && ZendaStt.audioActive
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 1; to: 1.35; duration: 700; easing.type: Easing.OutCubic }
+                            }
+                            SequentialAnimation on opacity {
+                                running: root.dictating && ZendaStt.audioActive
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 0.6; to: 0; duration: 700 }
+                            }
+                        }
+                    }
+                    RoundButton {
+                        readonly property bool stopMode: QuickPrompt.streaming
+                        icon: stopMode ? "󰓛" : "󰁝"
+                        fill: stopMode ? Qt.alpha(Theme.colors.error, 0.2) : Theme.colors.primary
+                        iconColor: stopMode ? Theme.colors.error : Theme.colors.base
+                        tooltip: stopMode ? "Detener la respuesta" : "Enviar (Enter)"
+                        enabled: stopMode ? !QuickPrompt.stopping : composer.text.trim() !== ""
+                        onClicked: stopMode ? QuickPrompt.stop() : root.submit()
+                    }
+                }
+            }
+        }
+
+        // ── Pickers, unfolded under the composer ──────────────────────────
+        Item {
+            id: pickerBox
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.picker === "" ? 0 : implicitHeight
+            visible: root.picker !== ""
+            implicitHeight: root.picker === "model" ? modelPicker.implicitHeight : projectPicker.implicitHeight
+
+            QuickPromptModelPicker {
+                id: modelPicker
+                anchors.fill: parent
+                visible: root.picker === "model"
+                onClosed: root.closePicker()
+            }
+
+            // Project picker: "Sin proyecto" first, then Dory's projects.
+            Rectangle {
+                id: projectPicker
+                anchors.fill: parent
+                visible: root.picker === "project"
+                implicitHeight: Math.min(Theme.scaled(260), projectSearch.height + projectList.contentHeight + 2 * Theme.spacing.xs + 2)
+                radius: Theme.rounding.control
+                color: Theme.colors.surface
+                border.width: 1
+                border.color: Theme.colors.border
+
+                property string query: ""
+                property int highlight: 0
+                readonly property var entries: QuickPrompt.projectEntries.filter(entry =>
+                    entry.label.toLowerCase().indexOf(projectPicker.query.trim().toLowerCase()) !== -1)
+
+                function reset() {
+                    projectInput.text = "";
+                    projectPicker.highlight = 0;
+                    Qt.callLater(() => projectInput.forceActiveFocus());
+                }
+                function choose(entry) {
+                    QuickPrompt.chooseProjectId(entry.value);
+                    root.closePicker();
+                }
+
+                RowLayout {
+                    id: projectSearch
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.leftMargin: Theme.spacing.md
+                    anchors.rightMargin: Theme.spacing.md
+                    height: Theme.scaled(40)
+                    spacing: Theme.spacing.sm
+                    ZendaIcon {
+                        text: "󰍉"
+                        color: Theme.colors.overlay
+                    }
+                    TextInput {
+                        id: projectInput
+                        Layout.fillWidth: true
+                        color: Theme.colors.text
+                        font: Theme.font.body
+                        clip: true
+                        onTextChanged: {
+                            projectPicker.query = text;
+                            projectPicker.highlight = 0;
+                        }
+                        Keys.onPressed: event => {
+                            const count = projectPicker.entries.length;
+                            if (event.key === Qt.Key_Escape) {
+                                root.closePicker();
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Down && count > 0) {
+                                projectPicker.highlight = Math.min(count - 1, projectPicker.highlight + 1);
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Up) {
+                                projectPicker.highlight = Math.max(0, projectPicker.highlight - 1);
+                                event.accepted = true;
+                            } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && count > 0) {
+                                projectPicker.choose(projectPicker.entries[projectPicker.highlight]);
+                                event.accepted = true;
+                            }
+                        }
+                        Text {
+                            anchors.fill: parent
+                            visible: projectInput.text === ""
+                            text: "Buscar proyectos…"
+                            color: Theme.colors.overlay
+                            font: Theme.font.body
+                        }
+                    }
+                }
+                Rectangle {
+                    id: projectDivider
+                    anchors.top: projectSearch.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 1
+                    color: Theme.colors.border
+                }
+                ListView {
+                    id: projectList
+                    anchors.top: projectDivider.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: Theme.spacing.xs
+                    clip: true
+                    spacing: Theme.spacing.xxs
+                    model: projectPicker.entries
+                    delegate: Rectangle {
+                        id: projectRow
+                        required property var modelData
+                        required property int index
+                        readonly property bool selected: modelData.value === QuickPrompt.projectId
+                        width: ListView.view.width
+                        height: Theme.scaled(32)
+                        radius: Theme.rounding.small
+                        color: projectRow.selected ? Qt.alpha(Theme.colors.primary, 0.16)
+                            : (projectHover.hovered || index === projectPicker.highlight) ? Theme.colors.surfaceVariant : "transparent"
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.spacing.sm
+                            anchors.rightMargin: Theme.spacing.sm
+                            spacing: Theme.spacing.sm
+                            ZendaIcon {
+                                text: projectRow.modelData.value === "" ? "󰉖" : "󰉋"
+                                color: Theme.colors.overlay
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: projectRow.modelData.label
+                                color: Theme.colors.text
+                                font: Theme.font.body
+                                elide: Text.ElideRight
+                            }
+                            ZendaIcon {
+                                visible: projectRow.selected
+                                text: "󰄬"
+                                color: Theme.colors.primary
+                            }
+                        }
+                        HoverHandler { id: projectHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: projectPicker.choose(projectRow.modelData) }
+                    }
                 }
             }
         }
