@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/migueel15/Zenda/core/internal/hyprland/binds"
 	"github.com/migueel15/Zenda/core/internal/hyprland/hyprctl"
 )
 
@@ -30,13 +31,14 @@ func SettingsWindowRule() hyprctl.WindowRule {
 }
 
 type Settings struct {
-	ScreenshotShortcut string
-	LockShortcut       string
-	DictationShortcut  string
-	LauncherShortcut   string
-	EmojiShortcut      string
-	IdleSeconds        int
-	Blur               bool
+	ScreenshotShortcut  string
+	LockShortcut        string
+	DictationShortcut   string
+	QuickPromptShortcut string
+	LauncherShortcut    string
+	EmojiShortcut       string
+	IdleSeconds         int
+	Blur                bool
 	// IdleMode is IdleModeZenda, IdleModeUser or empty when undecided.
 	IdleMode string
 	// Displays are the monitor rules to generate, without those the user owns.
@@ -48,7 +50,7 @@ type Settings struct {
 }
 
 func DefaultSettings() Settings {
-	return Settings{ScreenshotShortcut: "Print", LockShortcut: "SUPER + CTRL + l", DictationShortcut: "ALT + ntilde", LauncherShortcut: "SUPER + d", EmojiShortcut: "SUPER + period", IdleSeconds: 600, Blur: true}
+	return Settings{ScreenshotShortcut: "Print", LockShortcut: "SUPER + CTRL + l", DictationShortcut: "ALT + ntilde", QuickPromptShortcut: binds.DefaultQuickPromptShortcut, LauncherShortcut: "SUPER + d", EmojiShortcut: "SUPER + period", IdleSeconds: 600, Blur: true}
 }
 
 // Render produces every generated file from one validated set of settings. The

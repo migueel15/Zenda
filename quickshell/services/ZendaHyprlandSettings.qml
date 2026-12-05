@@ -36,9 +36,10 @@ Singleton {
     function save(flag, value) {
         if (root.busy || !root.loaded) return false;
         // The launcher and emoji shortcuts may be unbound; the rest are required.
-        const shortcuts = ["lock", "dictation", "screenshot", "launcher", "emoji"].map(name =>
-            flag === "--" + name + "-shortcut" ? String(value).trim() : (root.values[name + "Shortcut"] || "").trim());
-        if (shortcuts.slice(0, 3).some(value => !value) || (flag.endsWith("-shortcut") && !String(value).trim())) {
+        const shortcuts = ["lock", "dictation", "quickprompt", "screenshot", "launcher", "emoji"].map(name =>
+            flag === "--" + name + "-shortcut" ? String(value).trim()
+                : (root.values[name === "quickprompt" ? "quickPromptShortcut" : name + "Shortcut"] || "").trim());
+        if (shortcuts.slice(0, 4).some(value => !value) || (flag.endsWith("-shortcut") && !String(value).trim())) {
             root.showError("Los atajos no pueden estar vacíos"); return false;
         }
         const bound = shortcuts.filter(value => value).map(value => value.replace(/\s/g, "").toLowerCase());

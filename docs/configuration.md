@@ -55,6 +55,12 @@ Una variable de entorno con el mismo nombre tiene prioridad sobre el archivo. Si
 | `ZENDA_DISPLAYS` y `ZENDA_DISPLAYS_PREVIOUS` | Reglas de pantalla en JSON y las anteriores, para deshacer. Las escribe `zenda display`; ver [pantallas](displays.md). |
 | `ZENDA_STARTUP_APPS` | Lo que se abre al iniciar Hyprland, en JSON. Lo escribe `zenda startup`; ver [aplicaciones de inicio](startup-apps.md). |
 | `ZENDA_STT_SHORTCUT` | Atajo de Hyprland para iniciar y detener el dictado. Predeterminado: `ALT + ntilde` (Alt + ñ). |
+| `ZENDA_QUICKPROMPT_SHORTCUT` | Atajo de Hyprland para abrir o cerrar el panel del prompt rápido. Predeterminado: `SUPER + A`. |
+| `ZENDA_QUICKPROMPT_PROVIDER` | Proveedor de Dory con el que se envía el prompt rápido. Ver [Dory](dory.md). |
+| `ZENDA_QUICKPROMPT_MODEL` | Modelo de Dory con el que se envía el prompt rápido. |
+| `ZENDA_QUICKPROMPT_EFFORT` | Esfuerzo de razonamiento del modelo, si lo admite. |
+| `ZENDA_QUICKPROMPT_PROJECT` | ID del proyecto de Dory; vacío crea el hilo en la carpeta temporal de Dory. |
+| `ZENDA_DORY_URL` | URL de la API local de Dory. Predeterminado: `http://127.0.0.1:7700`. |
 | `ZENDA_STT_TERMINALS` | Clases de ventanas de terminal separadas por comas; determinan dónde se usa Ctrl+Shift+V. |
 | `ZENDA_THEME` | Nombre del tema activo. Predeterminado: `zenda-ice`. La variable de entorno tiene prioridad; ver [temas](themes.md). |
 
@@ -72,6 +78,7 @@ Estos valores no están en el archivo de configuración. Una variable de entorno
 |---|---|---|
 | `DORLAB_API_KEY` | Se pasa a Quickshell como variable de entorno al ejecutar `zenda shell run`. | Keyring; sin keyring, archivo de respaldo |
 | `ZENDA_GOOGLE_CLIENT_SECRET` | Secreto de tu cliente OAuth. Nunca se imprime; `zenda config get` solo indica si está definido. | Keyring; sin keyring, archivo de respaldo |
+| `ZENDA_DORY_TOKEN` | Token de la API local de Dory. Se guarda con `zenda dory token set`. Nunca se imprime. | Keyring; sin keyring, archivo de respaldo |
 | Refresh token de Google | Conexión con Calendar. Se borra con `zenda calendar logout`. | Solo keyring ([ADR 0005](adr/0005-tokens-en-secret-service.md)) |
 
 El keyring es Secret Service, mediante `secret-tool`. El archivo de respaldo, sin cifrar y con permisos `0600`, es `$XDG_STATE_HOME/zenda/secrets` (por defecto `~/.local/state/zenda/secrets`); queda fuera de la carpeta de configuración, así que no se comparte con ella. Si el keyring vuelve a estar disponible, los valores pasan a él y salen del archivo.
@@ -148,8 +155,11 @@ su propio monitor. `--query <texto>` abre el launcher con esa búsqueda ya
 escrita; por ejemplo, `zenda launcher toggle --query :` lo abre en modo emoji.
 
 Zenda genera en `binds.lua` los atajos del launcher (`SUPER + d`) y del modo
-emoji (`SUPER + period`). Se cambian en Ajustes → Atajos o con
-`zenda hyprland set --launcher-shortcut` y `--emoji-shortcut`. Si al actualizar
+emoji (`SUPER + period`). También incluye el atajo del prompt rápido de Dory
+(`ZENDA_QUICKPROMPT_SHORTCUT`, `SUPER + A` por defecto), que abre y
+cierra el panel mediante `zenda quickprompt toggle`. Se cambian en Ajustes →
+Atajos o con `zenda hyprland set --launcher-shortcut`, `--emoji-shortcut` y
+`--quickprompt-shortcut`. Si al actualizar
 la tecla por defecto ya la usa otro atajo de Zenda, ese atajo queda sin asignar
 hasta que elijas uno. Si tu configuración de Hyprland ya tiene un atajo propio
 con la misma tecla, Ajustes lo muestra como conflicto: quita el tuyo.

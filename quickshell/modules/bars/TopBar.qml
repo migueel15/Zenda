@@ -212,6 +212,14 @@ Variants {
 				screenName: topbar.screenName
 			}
 
+			// Quick prompt agent: working, finished or failed reply.
+			DoryAgent {
+				screenName: topbar.screenName
+				anchors.verticalCenter: parent.verticalCenter
+				anchors.right: barClock.left
+				anchors.rightMargin: 12
+			}
+
 			UpdateNotice {
 				screenName: topbar.screenName
 				anchors.verticalCenter: parent.verticalCenter
