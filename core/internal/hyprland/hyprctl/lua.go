@@ -20,6 +20,34 @@ func DspFocusWindow(address string) string {
 	return fmt.Sprintf(`hl.dsp.focus({ window = "address:%s" })`, address)
 }
 
+// DspMoveWindowToMonitor returns the dispatcher that sends a window to the
+// active workspace of a monitor and follows it.
+func DspMoveWindowToMonitor(address, monitor string) string {
+	return fmt.Sprintf(`hl.dsp.window.move({ monitor = %s, window = "address:%s" })`, strconv.Quote(monitor), address)
+}
+
+// DspMoveWindowToWorkspace returns the dispatcher that sends a window to a
+// workspace without following it.
+func DspMoveWindowToWorkspace(address, workspace string) string {
+	return fmt.Sprintf(`hl.dsp.window.move({ workspace = %s, follow = false, window = "address:%s" })`, strconv.Quote(workspace), address)
+}
+
+// DspResizeWindow returns the dispatcher that gives a window an absolute size.
+func DspResizeWindow(address string, width, height int) string {
+	return fmt.Sprintf(`hl.dsp.window.resize({ x = %d, y = %d, window = "address:%s" })`, width, height, address)
+}
+
+// DspMoveWindowTo returns the dispatcher that moves a floating window to a
+// position on its monitor.
+func DspMoveWindowTo(address string, x, y int) string {
+	return fmt.Sprintf(`hl.dsp.window.move({ x = %d, y = %d, window = "address:%s" })`, x, y, address)
+}
+
+// DspSetWindowFloating returns the dispatcher that makes a window floating.
+func DspSetWindowFloating(address string) string {
+	return fmt.Sprintf(`hl.dsp.window.float({ action = "on", window = "address:%s" })`, address)
+}
+
 // DspSendShortcut returns the dispatcher that sends a key combination.
 func DspSendShortcut(mods, key string) string {
 	return fmt.Sprintf("hl.dsp.send_shortcut({mods = %s, key = %s})", strconv.Quote(mods), strconv.Quote(key))
