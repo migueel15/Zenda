@@ -55,6 +55,15 @@ Singleton {
     // The conversation stays folded under the composer until the user unfolds
     // it; the choice survives closing and reopening the panel.
     property bool expanded: false
+    // A reply that finished while the panel was closed and has not been seen
+    // yet. The bar shows it until the panel opens or the user dismisses it.
+    property bool unseen: false
+    // "completed", "failed" or "interrupted" for the unseen reply.
+    property string unseenStatus: ""
+    // True while a reply is running or finished unseen with the panel closed.
+    readonly property bool noticeVisible: (root.streaming && !root.open) || root.unseen
+    signal replyFinished(string status)
+    onOpenChanged: if (root.open) root.unseen = false
     readonly property bool hasConversation: root.messages.length > 0
     readonly property string lastReply: {
         for (let index = root.messages.length - 1; index >= 0; index--) {
@@ -130,9 +139,31 @@ Singleton {
     function openWith(text, screenName) {
         root.initialText = String(text || "");
         root.error = "";
+        root.unseen = false;
         // Like the launcher, it opens on the monitor that has the focus.
         OverlayService.setCurrentPanel("quickprompt", screenName || root.focusedScreen());
         root.refresh(false);
+    }
+
+    // Shows the unseen reply: opens the panel with the conversation unfolded.
+    function showReply(screenName) {
+        root.expanded = true;
+        root.openWith("", screenName);
+    }
+
+    function dismissReply() {
+        root.unseen = false;
+    }
+
+    // First lines of a Markdown reply as plain text, for previews.
+    function plainPreview(text, limit) {
+        const plain = String(text || "")
+            .replace(/```[\s\S]*?```/g, " ")
+            .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+            .replace(/[*_`#>~|]/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
+        return plain.length > limit ? plain.slice(0, limit - 1).trim() + "…" : plain;
     }
 
     function focusedScreen() {
@@ -297,6 +328,7 @@ Singleton {
         root.messages = [];
         root.activity = [];
         root.expanded = false;
+        root.unseen = false;
         root.threadId = "";
         root.threadUrl = "";
         root.streaming = false;
@@ -350,6 +382,11 @@ Singleton {
             root.lastStatus = event.status || "";
             if (root.lastStatus === "failed" && root.error === "")
                 root.error = "Dory no pudo completar la respuesta.";
+            if (!root.open && root.lastStatus !== "interrupted") {
+                root.unseenStatus = root.error !== "" ? "failed" : root.lastStatus;
+                root.unseen = true;
+                root.replyFinished(root.unseenStatus);
+            }
             break;
         case "error":
             root.error = event.message || "Dory devolvió un error.";
