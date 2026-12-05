@@ -65,7 +65,7 @@ func TestHyprlandCLIAndDictationShareSettings(t *testing.T) {
 	if err = json.Unmarshal([]byte(out), &obj); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"screenshotShortcut", "defaultScreenshotShortcut", "lockShortcut", "dictationShortcut", "idleSeconds", "blur", "modulePath", "moduleActive", "idleConfigPath", "idleMode", "defaultLockShortcut", "defaultDictationShortcut", "launcherShortcut", "defaultLauncherShortcut", "emojiShortcut", "defaultEmojiShortcut", "warnings"}
+	want := []string{"screenshotShortcut", "defaultScreenshotShortcut", "lockShortcut", "dictationShortcut", "quickPromptShortcut", "defaultQuickPromptShortcut", "idleSeconds", "blur", "modulePath", "moduleActive", "idleConfigPath", "idleMode", "defaultLockShortcut", "defaultDictationShortcut", "launcherShortcut", "defaultLauncherShortcut", "emojiShortcut", "defaultEmojiShortcut", "warnings"}
 	if len(obj) != len(want) {
 		t.Fatalf("JSON keys %v", obj)
 	}

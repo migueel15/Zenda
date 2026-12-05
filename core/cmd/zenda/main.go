@@ -45,6 +45,8 @@ func main() {
 	rootCmd.AddCommand(themeCmd())
 	rootCmd.AddCommand(sttCmd())
 	rootCmd.AddCommand(mcpCmd())
+	rootCmd.AddCommand(doryCmd())
+	rootCmd.AddCommand(quickPromptCmd())
 	rootCmd.AddCommand(versionCmd())
 	rootCmd.AddCommand(updateCmd())
 	rootCmd.AddCommand(setupCmd())

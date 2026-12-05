@@ -13,10 +13,11 @@ import (
 const (
 	DorlabAPIKey       = "DORLAB_API_KEY"
 	GoogleClientSecret = "ZENDA_GOOGLE_CLIENT_SECRET"
+	DoryToken          = "ZENDA_DORY_TOKEN"
 )
 
 // Names lists every setting that must never stay in the config file.
-var Names = []string{DorlabAPIKey, GoogleClientSecret}
+var Names = []string{DorlabAPIKey, GoogleClientSecret, DoryToken}
 
 // IsSecret reports whether name is one of Names.
 func IsSecret(name string) bool {
