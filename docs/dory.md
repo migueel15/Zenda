@@ -27,7 +27,7 @@ La URL de la API se cambia con `ZENDA_DORY_URL`; por defecto es
 | `ZENDA_QUICKPROMPT_MODEL` | Modelo elegido, por ejemplo `haiku`. |
 | `ZENDA_QUICKPROMPT_EFFORT` | Esfuerzo de razonamiento, si el modelo lo admite. |
 | `ZENDA_QUICKPROMPT_PROJECT` | ID del proyecto; vacío crea el hilo sin proyecto. |
-| `ZENDA_QUICKPROMPT_SHORTCUT` | Atajo de Hyprland; por defecto `SUPER + SHIFT + space`. |
+| `ZENDA_QUICKPROMPT_SHORTCUT` | Atajo de Hyprland; por defecto `SUPER + A`. |
 
 El atajo se genera en el módulo de binds de Hyprland junto al del dictado y
 llama a `zenda quickprompt toggle`, que abre o cierra el panel mediante la IPC

@@ -23,7 +23,7 @@ const (
 	// QuickPromptShortcutKey is where the user changes the quick prompt combo.
 	QuickPromptShortcutKey = "ZENDA_QUICKPROMPT_SHORTCUT"
 	// DefaultQuickPromptShortcut does not collide with the other defaults.
-	DefaultQuickPromptShortcut = "SUPER + SHIFT + space"
+	DefaultQuickPromptShortcut = "SUPER + A"
 	ModuleName                 = "zenda_binds"
 	SubmapName                 = "zenda_stt"
 )

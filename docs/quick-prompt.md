@@ -8,7 +8,7 @@ que llega con la tarea #90.
 
 ## Abrir el panel
 
-- Atajo de Hyprland: `SUPER + SHIFT + space` por defecto. Se genera con el resto
+- Atajo de Hyprland: `SUPER + A` por defecto. Se genera con el resto
   de atajos de Zenda y se puede cambiar en Ajustes → Dory.
 - `zenda quickprompt toggle` abre o cierra el panel mediante la IPC de la shell.
 - En el lanzador, la acción «Quick prompt» (palabras clave `dory`, `ia`, `ai`,

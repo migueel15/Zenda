@@ -55,7 +55,7 @@ Una variable de entorno con el mismo nombre tiene prioridad sobre el archivo. Si
 | `ZENDA_DISPLAYS` y `ZENDA_DISPLAYS_PREVIOUS` | Reglas de pantalla en JSON y las anteriores, para deshacer. Las escribe `zenda display`; ver [pantallas](displays.md). |
 | `ZENDA_STARTUP_APPS` | Lo que se abre al iniciar Hyprland, en JSON. Lo escribe `zenda startup`; ver [aplicaciones de inicio](startup-apps.md). |
 | `ZENDA_STT_SHORTCUT` | Atajo de Hyprland para iniciar y detener el dictado. Predeterminado: `ALT + ntilde` (Alt + ñ). |
-| `ZENDA_QUICKPROMPT_SHORTCUT` | Atajo de Hyprland para abrir o cerrar el panel del prompt rápido. Predeterminado: `SUPER + SHIFT + space`. |
+| `ZENDA_QUICKPROMPT_SHORTCUT` | Atajo de Hyprland para abrir o cerrar el panel del prompt rápido. Predeterminado: `SUPER + A`. |
 | `ZENDA_QUICKPROMPT_PROVIDER` | Proveedor de Dory con el que se envía el prompt rápido. Ver [Dory](dory.md). |
 | `ZENDA_QUICKPROMPT_MODEL` | Modelo de Dory con el que se envía el prompt rápido. |
 | `ZENDA_QUICKPROMPT_EFFORT` | Esfuerzo de razonamiento del modelo, si lo admite. |
@@ -156,7 +156,7 @@ escrita; por ejemplo, `zenda launcher toggle --query :` lo abre en modo emoji.
 
 Zenda genera en `binds.lua` los atajos del launcher (`SUPER + d`) y del modo
 emoji (`SUPER + period`). También incluye el atajo del prompt rápido de Dory
-(`ZENDA_QUICKPROMPT_SHORTCUT`, `SUPER + SHIFT + space` por defecto), que abre y
+(`ZENDA_QUICKPROMPT_SHORTCUT`, `SUPER + A` por defecto), que abre y
 cierra el panel mediante `zenda quickprompt toggle`. Se cambian en Ajustes →
 Atajos o con `zenda hyprland set --launcher-shortcut`, `--emoji-shortcut` y
 `--quickprompt-shortcut`. Si al actualizar
