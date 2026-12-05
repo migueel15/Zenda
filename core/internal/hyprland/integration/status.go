@@ -15,30 +15,33 @@ import (
 )
 
 type Status struct {
-	ScreenshotShortcut string   `json:"screenshotShortcut"`
-	DefaultScreenshot  string   `json:"defaultScreenshotShortcut"`
-	LockShortcut       string   `json:"lockShortcut"`
-	DictationShortcut  string   `json:"dictationShortcut"`
-	LauncherShortcut   string   `json:"launcherShortcut"`
-	DefaultLauncher    string   `json:"defaultLauncherShortcut"`
-	EmojiShortcut      string   `json:"emojiShortcut"`
-	DefaultEmoji       string   `json:"defaultEmojiShortcut"`
-	IdleSeconds        int      `json:"idleSeconds"`
-	Blur               bool     `json:"blur"`
-	ModulePath         string   `json:"modulePath"`
-	ModuleActive       bool     `json:"moduleActive"`
-	IdleConfigPath     string   `json:"idleConfigPath"`
-	IdleMode           string   `json:"idleMode"`
-	DefaultLock        string   `json:"defaultLockShortcut"`
-	DefaultDictation   string   `json:"defaultDictationShortcut"`
-	Warnings           []string `json:"warnings"`
+	ScreenshotShortcut  string   `json:"screenshotShortcut"`
+	DefaultScreenshot   string   `json:"defaultScreenshotShortcut"`
+	LockShortcut        string   `json:"lockShortcut"`
+	DictationShortcut   string   `json:"dictationShortcut"`
+	QuickPromptShortcut string   `json:"quickPromptShortcut"`
+	LauncherShortcut    string   `json:"launcherShortcut"`
+	DefaultLauncher     string   `json:"defaultLauncherShortcut"`
+	EmojiShortcut       string   `json:"emojiShortcut"`
+	DefaultEmoji        string   `json:"defaultEmojiShortcut"`
+	IdleSeconds         int      `json:"idleSeconds"`
+	Blur                bool     `json:"blur"`
+	ModulePath          string   `json:"modulePath"`
+	ModuleActive        bool     `json:"moduleActive"`
+	IdleConfigPath      string   `json:"idleConfigPath"`
+	IdleMode            string   `json:"idleMode"`
+	DefaultLock         string   `json:"defaultLockShortcut"`
+	DefaultDictation    string   `json:"defaultDictationShortcut"`
+	DefaultQuickPrompt  string   `json:"defaultQuickPromptShortcut"`
+	Warnings            []string `json:"warnings"`
 }
 
 func Inspect(ctx context.Context, s Settings, run stt.Runner) Status {
-	status := Status{ScreenshotShortcut: s.ScreenshotShortcut, LockShortcut: s.LockShortcut, DictationShortcut: s.DictationShortcut, LauncherShortcut: s.LauncherShortcut, EmojiShortcut: s.EmojiShortcut, IdleSeconds: s.IdleSeconds, Blur: s.Blur, ModulePath: ModulePath(), IdleConfigPath: IdlePath(), IdleMode: s.IdleMode, Warnings: []string{}}
+	status := Status{ScreenshotShortcut: s.ScreenshotShortcut, LockShortcut: s.LockShortcut, DictationShortcut: s.DictationShortcut, QuickPromptShortcut: s.QuickPromptShortcut, LauncherShortcut: s.LauncherShortcut, EmojiShortcut: s.EmojiShortcut, IdleSeconds: s.IdleSeconds, Blur: s.Blur, ModulePath: ModulePath(), IdleConfigPath: IdlePath(), IdleMode: s.IdleMode, Warnings: []string{}}
 	defaults := DefaultSettings()
 	status.DefaultScreenshot = defaults.ScreenshotShortcut
 	status.DefaultLock, status.DefaultDictation = defaults.LockShortcut, defaults.DictationShortcut
+	status.DefaultQuickPrompt = defaults.QuickPromptShortcut
 	status.DefaultLauncher, status.DefaultEmoji = defaults.LauncherShortcut, defaults.EmojiShortcut
 	if InSession() {
 		if run == nil {
