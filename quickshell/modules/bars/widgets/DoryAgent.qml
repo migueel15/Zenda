@@ -40,6 +40,29 @@ Item {
         }
     }
 
+    // Nerd Font glyphs are wider than their advance, so centering the text box
+    // leaves them off center. The glyph is placed by its drawn bounds.
+    component AgentGlyph: Item {
+        id: glyphBox
+        property color color: Theme.colors.text
+        property real pixelSize: Theme.scaled(14)
+
+        Text {
+            id: glyph
+            text: "󰚩"
+            color: glyphBox.color
+            font.family: Theme.iconFamily
+            font.pixelSize: glyphBox.pixelSize
+            x: Math.round((glyphBox.width - ink.tightBoundingRect.width) / 2 - ink.tightBoundingRect.x)
+            y: Math.round((glyphBox.height - ink.tightBoundingRect.height) / 2 - ink.tightBoundingRect.y - baselineOffset)
+        }
+        TextMetrics {
+            id: ink
+            font: glyph.font
+            text: glyph.text
+        }
+    }
+
     function itemXInWindow(item, windowContentItem) {
         let x = 0;
         let current = item;
@@ -87,13 +110,11 @@ Item {
             }
         }
 
-        ZendaIcon {
+        AgentGlyph {
             x: 0
             width: root.buttonSize
             height: root.buttonSize
-            text: "󰚩"
             color: root.stateColor
-            font.pixelSize: Theme.scaled(14)
         }
 
         // Unseen dot.
@@ -142,13 +163,12 @@ Item {
             anchor.rect.x: {
                 const window = root.QsWindow.window;
                 if (!window) return 0;
-                return root.itemXInWindow(root, window.contentItem) + root.width / 2 - card.width / 2;
+                return root.itemXInWindow(root, window.contentItem) + root.width / 2 - card.implicitWidth / 2;
             }
             anchor.rect.y: Theme.barSize
             anchor.rect.width: 1
             anchor.rect.height: 1
 
-            width: Theme.scaled(360)
             implicitWidth: Theme.scaled(360)
             implicitHeight: Math.max(1, cardContent.expandedHeight, cardContent.height) + cardContent.shadowSpace
             mask: Region { item: cardContent }
@@ -188,11 +208,10 @@ Item {
                             height: Theme.scaled(30)
                             radius: width / 2
                             color: Qt.alpha(root.stateColor, 0.18)
-                            ZendaIcon {
-                                anchors.centerIn: parent
-                                text: "󰚩"
+                            AgentGlyph {
+                                anchors.fill: parent
                                 color: root.stateColor
-                                font.pixelSize: Theme.scaled(16)
+                                pixelSize: Theme.scaled(16)
                             }
                         }
                         ColumnLayout {
