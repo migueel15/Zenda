@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.common
 import qs.services
 
@@ -129,12 +130,19 @@ Singleton {
     function openWith(text, screenName) {
         root.initialText = String(text || "");
         root.error = "";
-        OverlayService.setCurrentPanel("quickprompt", screenName || "");
+        // Like the launcher, it opens on the monitor that has the focus.
+        OverlayService.setCurrentPanel("quickprompt", screenName || root.focusedScreen());
         root.refresh(false);
     }
 
+    function focusedScreen() {
+        return Hyprland.focusedMonitor?.name ?? "";
+    }
+
+    // Open on another monitor, the toggle moves the panel to the focused one
+    // instead of closing it.
     function toggle() {
-        if (root.open) root.close();
+        if (root.open && OverlayService.currentScreen === root.focusedScreen()) root.close();
         else root.openWith("");
     }
 
