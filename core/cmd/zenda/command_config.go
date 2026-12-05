@@ -4,13 +4,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/migueel15/Zenda/core/internal/clipboard"
 	"github.com/migueel15/Zenda/core/internal/config"
+	"github.com/migueel15/Zenda/core/internal/dory"
 	"github.com/migueel15/Zenda/core/internal/googlecalendar"
+	"github.com/migueel15/Zenda/core/internal/hyprland/binds"
 	"github.com/migueel15/Zenda/core/internal/location"
 	"github.com/migueel15/Zenda/core/internal/paths"
 	"github.com/migueel15/Zenda/core/internal/secrets"
@@ -19,19 +22,25 @@ import (
 )
 
 const (
-	keyGoogleClientID     = "ZENDA_GOOGLE_CLIENT_ID"
-	keyGoogleClientSecret = secrets.GoogleClientSecret
-	keyGoogleCalendars    = "ZENDA_GOOGLE_CALENDARS"
-	keyWeatherLocation    = "ZENDA_WEATHER_LOCATION"
-	keyWeatherLat         = "ZENDA_WEATHER_LAT"
-	keyWeatherLon         = "ZENDA_WEATHER_LON"
-	keyUIFontScale        = "ZENDA_UI_FONT_SCALE"
-	keyUIRounding         = "ZENDA_UI_ROUNDING"
-	keyWidgetSpotify      = "ZENDA_WIDGET_SPOTIFY"
-	keyScreenshotDir      = "ZENDA_SCREENSHOT_DIR"
-	keyWidgetDiscord      = "ZENDA_WIDGET_DISCORD"
-	keyBatteryWarning     = "ZENDA_BATTERY_WARNING"
-	keyMicPriorityApps    = "ZENDA_MIC_PRIORITY_APPS"
+	keyGoogleClientID      = "ZENDA_GOOGLE_CLIENT_ID"
+	keyGoogleClientSecret  = secrets.GoogleClientSecret
+	keyGoogleCalendars     = "ZENDA_GOOGLE_CALENDARS"
+	keyWeatherLocation     = "ZENDA_WEATHER_LOCATION"
+	keyWeatherLat          = "ZENDA_WEATHER_LAT"
+	keyWeatherLon          = "ZENDA_WEATHER_LON"
+	keyUIFontScale         = "ZENDA_UI_FONT_SCALE"
+	keyUIRounding          = "ZENDA_UI_ROUNDING"
+	keyWidgetSpotify       = "ZENDA_WIDGET_SPOTIFY"
+	keyScreenshotDir       = "ZENDA_SCREENSHOT_DIR"
+	keyWidgetDiscord       = "ZENDA_WIDGET_DISCORD"
+	keyBatteryWarning      = "ZENDA_BATTERY_WARNING"
+	keyMicPriorityApps     = "ZENDA_MIC_PRIORITY_APPS"
+	keyDoryURL             = dory.KeyURL
+	keyQuickPromptProvider = dory.KeyProvider
+	keyQuickPromptModel    = dory.KeyModel
+	keyQuickPromptEffort   = dory.KeyEffort
+	keyQuickPromptProject  = dory.KeyProject
+	keyQuickPromptShortcut = binds.QuickPromptShortcutKey
 )
 
 // Bounds of the interface font scale, in percent. 100 is the default size.
@@ -50,28 +59,34 @@ const (
 // other key is refused, so a bad caller cannot change unrelated settings such
 // as DORLAB_API_KEY.
 var editableSettings = map[string]bool{
-	keyScreenshotDir:      true,
-	keyGoogleClientID:     true,
-	keyGoogleClientSecret: true,
-	keyGoogleCalendars:    true,
-	keyWeatherLocation:    true,
-	keyWeatherLat:         true,
-	keyWeatherLon:         true,
-	keyUIFontScale:        true,
-	keyUIRounding:         true,
-	keyWidgetSpotify:      true,
-	keyWidgetDiscord:      true,
-	keyBatteryWarning:     true,
-	keyMicPriorityApps:    true,
-	stt.KeyLanguage:       true,
-	stt.KeyPreload:        true,
-	stt.KeyLiveText:       true,
-	stt.KeyAudioDucking:   true,
-	stt.KeyAudioVolume:    true,
-	stt.KeyPasteMode:      true,
-	stt.KeyTerminals:      true,
-	clipboard.KeyEnabled:  true,
-	clipboard.KeyMax:      true,
+	keyScreenshotDir:       true,
+	keyGoogleClientID:      true,
+	keyGoogleClientSecret:  true,
+	keyGoogleCalendars:     true,
+	keyWeatherLocation:     true,
+	keyWeatherLat:          true,
+	keyWeatherLon:          true,
+	keyUIFontScale:         true,
+	keyUIRounding:          true,
+	keyWidgetSpotify:       true,
+	keyWidgetDiscord:       true,
+	keyBatteryWarning:      true,
+	keyMicPriorityApps:     true,
+	keyDoryURL:             true,
+	keyQuickPromptProvider: true,
+	keyQuickPromptModel:    true,
+	keyQuickPromptEffort:   true,
+	keyQuickPromptProject:  true,
+	keyQuickPromptShortcut: true,
+	stt.KeyLanguage:        true,
+	stt.KeyPreload:         true,
+	stt.KeyLiveText:        true,
+	stt.KeyAudioDucking:    true,
+	stt.KeyAudioVolume:     true,
+	stt.KeyPasteMode:       true,
+	stt.KeyTerminals:       true,
+	clipboard.KeyEnabled:   true,
+	clipboard.KeyMax:       true,
 }
 
 func configCmd() *cobra.Command {
@@ -100,29 +115,35 @@ func configGetCmd() *cobra.Command {
 			sttSettings := stt.LoadSettings(values)
 			result := map[string]any{
 				"values": map[string]string{
-					keyScreenshotDir:     values[keyScreenshotDir],
-					keyGoogleClientID:    values[keyGoogleClientID],
-					keyGoogleCalendars:   values[keyGoogleCalendars],
-					keyWeatherLocation:   values[keyWeatherLocation],
-					keyWeatherLat:        values[keyWeatherLat],
-					keyWeatherLon:        values[keyWeatherLon],
-					keyUIFontScale:       values[keyUIFontScale],
-					keyUIRounding:        values[keyUIRounding],
-					keyWidgetSpotify:     values[keyWidgetSpotify],
-					keyWidgetDiscord:     values[keyWidgetDiscord],
-					keyBatteryWarning:    values[keyBatteryWarning],
-					keyMicPriorityApps:   values[keyMicPriorityApps],
-					clipboard.KeyEnabled: values[clipboard.KeyEnabled],
-					clipboard.KeyMax:     values[clipboard.KeyMax],
-					stt.KeyPreload:       strconv.FormatBool(sttSettings.Preload),
-					stt.KeyLiveText:      strconv.FormatBool(sttSettings.LiveText),
-					stt.KeyAudioDucking:  strconv.FormatBool(sttSettings.AudioDucking),
-					stt.KeyAudioVolume:   strconv.Itoa(sttSettings.AudioVolume),
-					stt.KeyModel:         sttSettings.ModelID,
-					stt.KeyLanguage:      sttSettings.Language,
-					stt.KeyPasteMode:     string(sttSettings.PasteMode),
-					stt.KeyShortcut:      sttSettings.Shortcut,
-					stt.KeyTerminals:     strings.Join(sttSettings.Terminals, ","),
+					keyScreenshotDir:       values[keyScreenshotDir],
+					keyGoogleClientID:      values[keyGoogleClientID],
+					keyGoogleCalendars:     values[keyGoogleCalendars],
+					keyWeatherLocation:     values[keyWeatherLocation],
+					keyWeatherLat:          values[keyWeatherLat],
+					keyWeatherLon:          values[keyWeatherLon],
+					keyUIFontScale:         values[keyUIFontScale],
+					keyUIRounding:          values[keyUIRounding],
+					keyWidgetSpotify:       values[keyWidgetSpotify],
+					keyWidgetDiscord:       values[keyWidgetDiscord],
+					keyBatteryWarning:      values[keyBatteryWarning],
+					keyMicPriorityApps:     values[keyMicPriorityApps],
+					keyDoryURL:             values[keyDoryURL],
+					keyQuickPromptProvider: values[keyQuickPromptProvider],
+					keyQuickPromptModel:    values[keyQuickPromptModel],
+					keyQuickPromptEffort:   values[keyQuickPromptEffort],
+					keyQuickPromptProject:  values[keyQuickPromptProject],
+					keyQuickPromptShortcut: values[keyQuickPromptShortcut],
+					clipboard.KeyEnabled:   values[clipboard.KeyEnabled],
+					clipboard.KeyMax:       values[clipboard.KeyMax],
+					stt.KeyPreload:         strconv.FormatBool(sttSettings.Preload),
+					stt.KeyLiveText:        strconv.FormatBool(sttSettings.LiveText),
+					stt.KeyAudioDucking:    strconv.FormatBool(sttSettings.AudioDucking),
+					stt.KeyAudioVolume:     strconv.Itoa(sttSettings.AudioVolume),
+					stt.KeyModel:           sttSettings.ModelID,
+					stt.KeyLanguage:        sttSettings.Language,
+					stt.KeyPasteMode:       string(sttSettings.PasteMode),
+					stt.KeyShortcut:        sttSettings.Shortcut,
+					stt.KeyTerminals:       strings.Join(sttSettings.Terminals, ","),
 				},
 				"googleClientSecretConfigured": secretConfigured,
 				"embeddedGoogleClient":         googlecalendar.HasEmbeddedCredentials(),
@@ -261,6 +282,23 @@ func validateSetting(key, value string) error {
 	case stt.KeyPasteMode:
 		if value != "" && value != string(stt.PasteDirect) && value != string(stt.PasteClipboard) {
 			return fmt.Errorf("%s must be paste or clipboard", stt.KeyPasteMode)
+		}
+	case keyDoryURL:
+		if value = strings.TrimSpace(value); value != "" {
+			parsed, err := url.Parse(value)
+			if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+				return fmt.Errorf("%s debe ser una URL http o https", keyDoryURL)
+			}
+		}
+	case keyQuickPromptShortcut:
+		if value = strings.TrimSpace(value); value != "" {
+			if _, err := binds.NormalizeShortcut(value); err != nil {
+				return fmt.Errorf("atajo del prompt rápido: %w", err)
+			}
+		}
+	case keyQuickPromptProvider, keyQuickPromptModel, keyQuickPromptEffort, keyQuickPromptProject:
+		if strings.ContainsAny(value, "\x00\n\r") {
+			return fmt.Errorf("%s no puede contener saltos de línea", key)
 		}
 	}
 	return nil
