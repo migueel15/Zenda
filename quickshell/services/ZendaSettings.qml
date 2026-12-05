@@ -37,7 +37,8 @@ Singleton {
         { label: "Inicio", icon: "󰐥", keywords: "aplicaciones arranque startup autostart" },
         { label: "Energía y bloqueo", icon: "󰂏", keywords: "power batería bateria inactividad bloqueo lock" },
         { label: "Sistema", icon: "󰒓", keywords: "system portapapeles clipboard capturas" },
-        { label: "Actualización", icon: "󰚰", keywords: "update actualizar" }
+        { label: "Actualización", icon: "󰚰", keywords: "update actualizar" },
+        { label: "Dory", icon: "󰚩", keywords: "dory ia ai prompt preguntar quick" }
     ]
     // Section label the settings panel shows next; it clears it once applied.
     property string requestedSection: ""
