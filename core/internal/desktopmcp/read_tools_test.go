@@ -201,7 +201,7 @@ func TestScreenshotFullResolutionAndWindow(t *testing.T) {
 	if _, err := call(t, tools, "desktop_screenshot", `{"window":"0xdef"}`); err != nil {
 		t.Fatal(err)
 	}
-	want = []string{"grim", "-g", "2000,100,1200x800", "-s", "1", "-t", "png", "-"}
+	want = []string{"grim", "-g", "2000,100 1200x800", "-s", "1", "-t", "png", "-"}
 	if !slices.Equal(fake.calls[len(fake.calls)-1], want) {
 		t.Fatalf("args = %q", fake.calls[len(fake.calls)-1])
 	}
@@ -213,7 +213,7 @@ func TestScreenshotRegionUsesMonitorScale(t *testing.T) {
 	if _, err := call(t, tools, "desktop_screenshot", `{"region":{"x":0,"y":0,"width":800,"height":600}}`); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"grim", "-g", "0,0,800x600", "-s", "1.96", "-t", "png", "-"}
+	want := []string{"grim", "-g", "0,0 800x600", "-s", "1.96", "-t", "png", "-"}
 	if !slices.Equal(fake.calls[len(fake.calls)-1], want) {
 		t.Fatalf("args = %q", fake.calls[len(fake.calls)-1])
 	}

@@ -355,7 +355,7 @@ func capture(ctx context.Context, deps Deps, args screenshotArgs) ([]byte, strin
 		}
 		scale = regionScale(monitors, region)
 		longSide = max(region.Width, region.Height)
-		grim = []string{"-g", fmt.Sprintf("%d,%d,%dx%d", region.X, region.Y, region.Width, region.Height)}
+		grim = []string{"-g", fmt.Sprintf("%d,%d %dx%d", region.X, region.Y, region.Width, region.Height)}
 		description = fmt.Sprintf("region %d,%d %dx%d", region.X, region.Y, region.Width, region.Height)
 	case args.Window != "":
 		windows, err := client.Windows(ctx)
@@ -375,7 +375,7 @@ func capture(ctx context.Context, deps Deps, args screenshotArgs) ([]byte, strin
 			scale = monitors[window.Monitor].Scale
 		}
 		longSide = max(width, height)
-		grim = []string{"-g", fmt.Sprintf("%d,%d,%dx%d", window.At[0], window.At[1], width, height)}
+		grim = []string{"-g", fmt.Sprintf("%d,%d %dx%d", window.At[0], window.At[1], width, height)}
 		description = fmt.Sprintf("window %s", window.Address)
 	default:
 		monitor, err := selectMonitor(monitors, args.Monitor)
