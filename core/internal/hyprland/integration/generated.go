@@ -54,6 +54,7 @@ func renderLockModule(in moduleInput) (string, error) {
 
 func renderBindsModule(in moduleInput) (string, error) {
 	text := hyprctl.BindLua(in.Shortcuts["dictation"], hyprctl.DspExec(in.Command+" stt toggle"), hyprctl.BindOptions{Description: binds.DictationDescription, Universal: true}) + "\n" +
+		hyprctl.BindLua(in.Shortcuts["quickprompt"], hyprctl.DspExec(in.Command+" quickprompt toggle"), hyprctl.BindOptions{Description: binds.QuickPromptDescription, Universal: true}) + "\n" +
 		hyprctl.BindLua(in.Shortcuts["screenshot"], hyprctl.DspExec(in.Command+" screenshot"), hyprctl.BindOptions{Description: "Zenda screenshot"}) + "\n"
 	if shortcut := in.Shortcuts["launcher"]; shortcut != "" {
 		text += hyprctl.BindLua(shortcut, hyprctl.DspExec(in.Command+" launcher toggle"), hyprctl.BindOptions{Description: "Zenda launcher"}) + "\n"

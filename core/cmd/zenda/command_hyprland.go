@@ -97,7 +97,7 @@ func printHyprland(cmd *cobra.Command, status integration.Status, asJSON bool) e
 	if asJSON {
 		return writeJSON(cmd, status)
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Bloqueo: %s\nDictado: %s\nCaptura: %s\nLauncher: %s\nEmojis: %s\nInactividad: %d s\nDesenfoque: %t\nMódulo: %s (activo: %t)\nHypridle: %s (modo: %s)\n", status.LockShortcut, status.DictationShortcut, status.ScreenshotShortcut, status.LauncherShortcut, status.EmojiShortcut, status.IdleSeconds, status.Blur, status.ModulePath, status.ModuleActive, status.IdleConfigPath, status.IdleMode)
+	fmt.Fprintf(cmd.OutOrStdout(), "Bloqueo: %s\nDictado: %s\nPrompt rápido: %s\nCaptura: %s\nLauncher: %s\nEmojis: %s\nInactividad: %d s\nDesenfoque: %t\nMódulo: %s (activo: %t)\nHypridle: %s (modo: %s)\n", status.LockShortcut, status.DictationShortcut, status.QuickPromptShortcut, status.ScreenshotShortcut, status.LauncherShortcut, status.EmojiShortcut, status.IdleSeconds, status.Blur, status.ModulePath, status.ModuleActive, status.IdleConfigPath, status.IdleMode)
 	for _, warning := range status.Warnings {
 		fmt.Fprintln(cmd.OutOrStdout(), "Aviso:", warning)
 	}
@@ -115,7 +115,7 @@ func hyprlandCmd() *cobra.Command {
 		return printHyprland(cmd, integration.Inspect(cmd.Context(), s, shortcutRunner), asJSON)
 	}}
 	show.Flags().Bool("json", false, "Mostrar JSON")
-	var lock, dictation, screenshot, launcher, emoji, blur, idleMode string
+	var lock, dictation, quickPrompt, screenshot, launcher, emoji, blur, idleMode string
 	var idle int
 	var asJSON bool
 	set := &cobra.Command{Use: "set", Short: "Cambiar ajustes", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
@@ -128,6 +128,9 @@ func hyprlandCmd() *cobra.Command {
 		}
 		if cmd.Flags().Changed("dictation-shortcut") {
 			s.DictationShortcut = dictation
+		}
+		if cmd.Flags().Changed("quickprompt-shortcut") {
+			s.QuickPromptShortcut = quickPrompt
 		}
 		if cmd.Flags().Changed("screenshot-shortcut") {
 			s.ScreenshotShortcut = screenshot
@@ -166,6 +169,10 @@ func hyprlandCmd() *cobra.Command {
 		if err != nil {
 			return fmt.Errorf("atajo de dictado: %w", err)
 		}
+		s.QuickPromptShortcut, err = binds.NormalizeShortcut(s.QuickPromptShortcut)
+		if err != nil {
+			return fmt.Errorf("atajo del prompt rápido: %w", err)
+		}
 		status, err := applyHyprland(cmd.Context(), s, idleChanged)
 		if err != nil {
 			return err
@@ -175,6 +182,7 @@ func hyprlandCmd() *cobra.Command {
 	set.Flags().StringVar(&screenshot, "screenshot-shortcut", "", "Atajo de captura")
 	set.Flags().StringVar(&lock, "lock-shortcut", "", "Atajo de bloqueo")
 	set.Flags().StringVar(&dictation, "dictation-shortcut", "", "Atajo de dictado")
+	set.Flags().StringVar(&quickPrompt, "quickprompt-shortcut", "", "Atajo del prompt rápido")
 	set.Flags().StringVar(&launcher, "launcher-shortcut", "", "Atajo del launcher")
 	set.Flags().StringVar(&emoji, "emoji-shortcut", "", "Atajo del launcher en modo emoji")
 	set.Flags().IntVar(&idle, "idle-seconds", 0, "Segundos de inactividad (0 desactiva)")
