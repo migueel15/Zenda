@@ -29,6 +29,7 @@ ShellRoot {
 
 	// IPC endpoints must exist even before their first view is constructed.
 	readonly property var launcherService: LauncherService
+	readonly property var quickPrompt: QuickPrompt
 	readonly property var micPriority: MicPriority
 	readonly property var pinStack: PinStack
 	Component.onCompleted: ZendaTheme.start()
