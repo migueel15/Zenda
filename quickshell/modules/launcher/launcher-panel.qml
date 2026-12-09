@@ -56,8 +56,8 @@ ZendaPanel {
         return { kind: "app", name: entry.name, icon: entry.icon || "application-x-executable", run: () => LauncherService.launch(entry) };
     }
 
-    // ":" searches emoji, ">" runs a shell command, arithmetic shows its result
-    // and any other text searches applications and Zenda actions together.
+    // ":" searches emoji, "?" asks Dory, ">" runs a shell command, arithmetic
+    // shows its result and any other text searches applications and Zenda actions together.
     function refresh() {
         const text = search.text.trim();
         let results;
@@ -71,6 +71,12 @@ ZendaPanel {
                             LauncherService.close();
                             ZendaClipboard.restore(entry.id);
                 } }));
+        } else if (text.startsWith("?")) {
+            const prompt = text.slice(1).trim();
+            results = [{ kind: "quickprompt", name: prompt || "Quick prompt", detail: prompt ? "Preguntar a Dory" : "Abrir el panel de Dory", glyph: "󰚩", run: () => {
+                        LauncherService.close();
+                        QuickPrompt.openWith(prompt, root.screenName);
+            } }];
         } else if (text.startsWith(">")) {
             const command = text.slice(1).trim();
             results = command ? [{ kind: "command", name: command, detail: "Ejecutar comando", glyph: "󰆍", run: () => {
@@ -139,7 +145,7 @@ ZendaPanel {
             Keys.onUpPressed: { if (list.count) list.currentIndex = Math.max(list.currentIndex - 1, 0); }
             Keys.onReturnPressed: root.launch(list.currentIndex)
             Keys.onEnterPressed: root.launch(list.currentIndex)
-            Text { anchors.fill: parent; verticalAlignment: Text.AlignVCenter; visible: !search.text; text: "Buscar aplicaciones y acciones · = calcular · > comando · : emoji · # portapapeles"; color: Theme.colors.overlay; font: search.font }
+            Text { anchors.fill: parent; verticalAlignment: Text.AlignVCenter; visible: !search.text; text: "Buscar aplicaciones y acciones · = calcular · ? preguntar a Dory · > comando · : emoji · # portapapeles"; color: Theme.colors.overlay; font: search.font }
         }
     }
     ListView {
