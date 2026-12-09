@@ -58,6 +58,23 @@ func TestAC7RenderRejectsInvalidShortcut(t *testing.T) {
 	}
 }
 
+func TestRenderIncludesTheQuickPromptBind(t *testing.T) {
+	out, err := RenderWithQuickPrompt("ALT + ntilde", "SUPER + SHIFT + space", "zenda")
+	if err != nil {
+		t.Fatalf("RenderWithQuickPrompt = %v", err)
+	}
+	text := string(out)
+	if !strings.Contains(text, `hl.bind("ALT + ntilde", hl.dsp.exec_cmd("zenda stt toggle")`) {
+		t.Errorf("missing dictation bind:\n%s", text)
+	}
+	if !strings.Contains(text, `hl.bind("SUPER + SHIFT + space", hl.dsp.exec_cmd("zenda quickprompt toggle")`) {
+		t.Errorf("missing quick prompt bind:\n%s", text)
+	}
+	if !strings.Contains(text, QuickPromptDescription) {
+		t.Errorf("missing quick prompt description:\n%s", text)
+	}
+}
+
 func TestAC7WriteCreatesDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hypr", "modules", "zenda_binds.lua")
 	if err := Write(path, []byte("-- x\n")); err != nil {

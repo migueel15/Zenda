@@ -26,7 +26,7 @@ func TestSettingsDefaultsAndExistingShortcut(t *testing.T) {
 
 func TestSettingsRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config")
-	want := Settings{ScreenshotShortcut: "SUPER + p", LockShortcut: "SUPER + l", DictationShortcut: "ALT + ntilde", LauncherShortcut: "SUPER + space", EmojiShortcut: "SUPER + e", IdleSeconds: 0, Blur: false}
+	want := Settings{ScreenshotShortcut: "SUPER + p", LockShortcut: "SUPER + l", DictationShortcut: "ALT + ntilde", QuickPromptShortcut: DefaultSettings().QuickPromptShortcut, LauncherShortcut: "SUPER + space", EmojiShortcut: "SUPER + e", IdleSeconds: 0, Blur: false}
 	if err := SaveSettings(path, want); err != nil {
 		t.Fatal(err)
 	}

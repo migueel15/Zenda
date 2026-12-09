@@ -23,6 +23,20 @@ func TestReadChangesAcceptsEditableSettings(t *testing.T) {
 	}
 }
 
+func TestQuickPromptSettingsValidation(t *testing.T) {
+	if _, err := readChanges(strings.NewReader(`{"ZENDA_DORY_URL":"http://127.0.0.1:7700","ZENDA_QUICKPROMPT_SHORTCUT":"SUPER + SHIFT + space","ZENDA_QUICKPROMPT_PROVIDER":"claude"}`)); err != nil {
+		t.Fatalf("valid settings rejected: %v", err)
+	}
+	for _, input := range []string{
+		`{"ZENDA_DORY_URL":"ftp://127.0.0.1:7700"}`,
+		`{"ZENDA_QUICKPROMPT_SHORTCUT":"SUPER + "}`,
+	} {
+		if _, err := readChanges(strings.NewReader(input)); err == nil {
+			t.Fatalf("accepted invalid settings %s", input)
+		}
+	}
+}
+
 func TestWidgetSettingsPersistenceAndValidation(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	for _, input := range []string{`{"ZENDA_WIDGET_SPOTIFY":"invalid"}`, `{"ZENDA_WIDGET_DISCORD":"TRUE"}`} {

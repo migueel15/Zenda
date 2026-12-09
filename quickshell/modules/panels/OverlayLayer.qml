@@ -9,6 +9,7 @@ import qs.modules.panels.Dashboard
 import qs.modules.panels.Tasks
 import qs.modules.panels.notifications
 import qs.modules.launcher
+import qs.modules.quickprompt
 import Quickshell.Wayland
 
 PanelWindow {
@@ -57,7 +58,7 @@ PanelWindow {
     readonly property bool onCurrentScreen: OverlayService.currentScreen === screenName
     WlrLayershell.keyboardFocus: !onCurrentScreen && OverlayService.currentPanel !== ""
         ? WlrKeyboardFocus.None
-        : onCurrentScreen && OverlayService.currentPanel === "launcher"
+        : onCurrentScreen && (OverlayService.currentPanel === "launcher" || OverlayService.currentPanel === "quickprompt")
             ? WlrKeyboardFocus.Exclusive
             : WlrKeyboardFocus.OnDemand
 
@@ -179,6 +180,20 @@ PanelWindow {
                 Item {
                     readonly property bool shown: panelContent.shown
                     LauncherPanel {
+                        id: panelContent
+                        screenName: overlayLayer.screenName
+                    }
+                }
+            }
+        }
+
+        PanelLoader {
+            panelNames: ["quickprompt"]
+            screenName: overlayLayer.screenName
+            sourceComponent: Component {
+                Item {
+                    readonly property bool shown: panelContent.shown
+                    QuickPromptPanel {
                         id: panelContent
                         screenName: overlayLayer.screenName
                     }

@@ -107,11 +107,23 @@ func (c Client) Reload(ctx context.Context) error {
 	return nil
 }
 
+// Workspace identifies a Hyprland workspace.
+type Workspace struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
 // Window is a mapped client.
 type Window struct {
-	Address string `json:"address"`
-	Class   string `json:"class"`
-	Title   string `json:"title"`
+	Address        string    `json:"address"`
+	Class          string    `json:"class"`
+	Title          string    `json:"title"`
+	Workspace      Workspace `json:"workspace"`
+	Monitor        int       `json:"monitor"`
+	At             [2]int    `json:"at"`
+	Size           [2]int    `json:"size"`
+	Floating       bool      `json:"floating"`
+	FocusHistoryID int       `json:"focusHistoryID"`
 }
 
 // ActiveWindow returns the focused client.
@@ -128,18 +140,20 @@ func (c Client) Windows(ctx context.Context) ([]Window, error) {
 
 // Monitor is a monitor known to Hyprland, enabled or not.
 type Monitor struct {
-	Name           string   `json:"name"`
-	Description    string   `json:"description"`
-	Width          int      `json:"width"`
-	Height         int      `json:"height"`
-	RefreshRate    float64  `json:"refreshRate"`
-	X              int      `json:"x"`
-	Y              int      `json:"y"`
-	Scale          float64  `json:"scale"`
-	Transform      int      `json:"transform"`
-	Disabled       bool     `json:"disabled"`
-	MirrorOf       string   `json:"mirrorOf"`
-	AvailableModes []string `json:"availableModes"`
+	Name            string    `json:"name"`
+	Description     string    `json:"description"`
+	Width           int       `json:"width"`
+	Height          int       `json:"height"`
+	RefreshRate     float64   `json:"refreshRate"`
+	X               int       `json:"x"`
+	Y               int       `json:"y"`
+	Scale           float64   `json:"scale"`
+	Transform       int       `json:"transform"`
+	Disabled        bool      `json:"disabled"`
+	MirrorOf        string    `json:"mirrorOf"`
+	Focused         bool      `json:"focused"`
+	ActiveWorkspace Workspace `json:"activeWorkspace"`
+	AvailableModes  []string  `json:"availableModes"`
 }
 
 // Monitors lists every connected monitor, including disabled ones.

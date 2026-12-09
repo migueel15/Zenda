@@ -25,7 +25,9 @@ Singleton {
         root.action("Captura de pantalla", "Seleccionar una zona y capturarla", "󰹑", "screenshot captura",
             () => captureTimer.start()),
         root.action("Bloquear pantalla", "Bloquear la sesión", "󰌾", "lock bloquear",
-            () => LockService.lock())
+            () => LockService.lock()),
+        root.action("Quick prompt", "Preguntar a Dory sin salir del escritorio", "󰚩", "dory ia ai prompt preguntar",
+            screenName => QuickPrompt.openWith("", screenName))
     ].concat(ZendaSettings.sections.map(section =>
         root.action("Ajustes: " + section.label, "Abrir esta sección de ajustes", section.icon,
             "settings ajustes configuracion " + section.keywords, () => ZendaSettings.openSection(section.label))))

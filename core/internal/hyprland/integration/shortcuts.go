@@ -24,6 +24,7 @@ func (s Settings) Shortcuts() []Shortcut {
 	return []Shortcut{
 		{"lock", "bloqueo", "Zenda lock", s.LockShortcut, false},
 		{"dictation", "dictado", binds.DictationDescription, s.DictationShortcut, false},
+		{"quickprompt", "prompt rápido", binds.QuickPromptDescription, s.QuickPromptShortcut, false},
 		{"screenshot", "captura", "Zenda screenshot", s.ScreenshotShortcut, false},
 		{"launcher", "launcher", "Zenda launcher", s.LauncherShortcut, true},
 		{"emoji", "emojis", "Zenda emoji", s.EmojiShortcut, true},

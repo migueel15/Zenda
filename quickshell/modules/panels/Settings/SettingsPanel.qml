@@ -19,7 +19,7 @@ Item {
     readonly property var sections: ZendaSettings.sections
     property int currentSection: ZendaSettings.currentSection
     onCurrentSectionChanged: ZendaSettings.currentSection = currentSection
-    readonly property var pageLoaders: [page0, page1, page2, page3, page4, page5, page6, page7, page8, page9, page10]
+    readonly property var pageLoaders: [page0, page1, page2, page3, page4, page5, page6, page7, page8, page9, page10, page11]
     readonly property bool retainWhenHidden: pageLoaders.some(loader => loader.retained)
 
     component SettingsPageLoader: Loader {
@@ -37,6 +37,10 @@ Item {
         if (index === 4) ZendaDisplaySettings.refresh();
         if (index === 0 || index === 5) ZendaInputSettings.refresh();
         if (index === 7) ZendaStartupSettings.refresh();
+        if (index === 11) {
+            QuickPrompt.refresh(true);
+            ZendaHyprlandSettings.refresh();
+        }
     }
 
     Connections {
@@ -357,6 +361,12 @@ Item {
                         id: page10
                         sectionIndex: 10
                         source: Qt.resolvedUrl("UpdateSettingsPage.qml")
+                    }
+
+                    SettingsPageLoader {
+                        id: page11
+                        sectionIndex: 11
+                        source: Qt.resolvedUrl("dory-settings-page.qml")
                     }
                 }
             }
