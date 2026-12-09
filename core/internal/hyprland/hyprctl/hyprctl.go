@@ -109,9 +109,10 @@ func (c Client) Reload(ctx context.Context) error {
 
 // Window is a mapped client.
 type Window struct {
-	Address string `json:"address"`
-	Class   string `json:"class"`
-	Title   string `json:"title"`
+	Address  string `json:"address"`
+	Class    string `json:"class"`
+	Title    string `json:"title"`
+	Floating bool   `json:"floating"`
 }
 
 // ActiveWindow returns the focused client.
