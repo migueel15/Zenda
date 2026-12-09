@@ -25,10 +25,19 @@ Scope {
                 source: "file://" + encodeURI(window.modelData.path)
                 fillMode: Image.Stretch
                 cache: false
-                onStatusChanged: {
-                    if (status === Image.Ready) ScreenshotService.readyFrames++;
-                    else if (status === Image.Error) ScreenshotService.fail("No se pudo cargar la imagen del monitor");
+                property bool reported: false
+                function reportStatus() {
+                    if (reported) return;
+                    if (status === Image.Ready) {
+                        reported = true;
+                        ScreenshotService.readyFrames++;
+                    } else if (status === Image.Error) {
+                        reported = true;
+                        ScreenshotService.fail("No se pudo cargar la imagen del monitor");
+                    }
                 }
+                onStatusChanged: reportStatus()
+                Component.onCompleted: reportStatus()
             }
             CropSelection {
                 id: selection
